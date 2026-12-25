@@ -259,7 +259,7 @@ def main(W):
     if ear_: q = SM((at - 58) / 4) * SM((94 - at) / 4) * SM((Y - ye + 16 * u) / (12 * u)) * SM((ye + 270 * u - Y) / (16 * u)); A = A * (1 - q) + np.clip((CT.wblur(m, .8 * K12) - .5) * 6 + .5, 0, 1) * q   # 耳のまわりは、もっとなめらかに
     fs = np.clip((fm - .5) * 1.6 + .5, 0, 1); A0 = A; mix = np.clip((CT.sdf(A > .5) * wl + CT.sdf(fs > .5) * (1 - wl)) / 2. + .5, 0, 1); A = np.where(wl <= 0, fs, np.where(wl >= 1, A, mix)); A[np.broadcast_to(el_[:, None] > 30, A.shape)] = 1
     A = lockedge(A, fs, A0, row, ye, u, K12)
-    A = tipease(A, row, ye, u, K12)
+    if cfg.get('tipease', True): A = tipease(A, row, ye, u, K12)   # ほおの横へ下りる、先のとがった毛束がある絵では false
     z = (at > 24) & (at < 66) & (Y > ye + 40 * u) & (Y < tip - 60 * u); a_ = A > .5; g = CT.wmorph(a_, cv2.MORPH_CLOSE, int(cfg.get('hairline_gap', 1.7) * K12) | 1) & ~a_ & z; g &= -CT.sdf(a_) < K12 * 1.2 * (1 - SM((Y - tip + 130 * u) / (60 * u))); A = np.where(g | (z & (cv2.dilate(g.astype('uint8'), el(5)) > 0)), np.maximum(A, np.clip((CT.wblur(a_ | g, .2 * K12) - .47) * 2.6 + .5, 0, 1)), A)   # 顔の横の束に沿う細い1本の毛と束のあいだは、離れて見ると肌が白い筋に光る。毛先の近くまで束とつなげ、先だけを V の形に分ける
     n, l, st, _ = cv2.connectedComponentsWithStats(np.hstack([(A > .4).astype('uint8')] * 2)); ok = np.isin(l, np.flatnonzero(st[:, 4] > .3 * st[1:, 4].max())) & (l > 0); ok = ok[:, :TW] | ok[:, TW:]; A = A * cv2.dilate(ok.astype('uint8'), el(5)); n, l, st, _ = cv2.connectedComponentsWithStats((A < .5).astype('uint8')); A[np.isin(l, np.flatnonzero(st[:, 4] < 5 * K12 * K12)) & (l > 0)] = 1
     A, gloss = shine(A, Y, ye, gb(frontc * (1 - wl[..., None]) + pr * wl[..., None], .8)[..., [0, 2]] @ [-1, 1] > .62 * (sk[2] - sk[0]), (gb(pr, 1.) @ LUM < (lo + hi) / 2) & ((wl > .5) | (Y < ye - 170 * u)))
