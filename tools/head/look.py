@@ -11,12 +11,12 @@ def render(O, a, expr=None, k=.5, size=720, bg=(230, 241, 254), at=(-CX, 0)):
     for p in O:
         V = p['V'].copy(); 
         for e, w in (expr or {}).items(): V = V + w * p.get('morph', {}).get(e, 0)
-        R = View(V, p['T'], a, at[0], at[1], k * f, Hn, Wn); on = R.on
-        if not p.get('two'): T = p['T']; nr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); r = np.radians(a); face = nr[:, 0] * np.sin(r) - nr[:, 2] * np.cos(r) > 0; T2 = T[face]; R = View(V, T2, a, at[0], at[1], k * f, Hn, Wn); on = R.on
+        T = p['T']; tx = p.get('tex'); cut = (p['UV'], tx[..., 3]) if tx is not None and tx.shape[2] > 3 else None   # 1つの部品の中で抜き型の板が重なっても、手前の透明な所が奥を隠さない
+        if not p.get('two'): nr = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); r = np.radians(a); face = nr[:, 0] * np.sin(r) - nr[:, 2] * np.cos(r) > 0; T = T[face]
+        R = View(V, T, a, at[0], at[1], k * f, Hn, Wn, cut); on = R.on
         if not on.any(): continue
         if p.get('tex') is not None:
             uv = R.get(p['UV']); t = p['tex']; m = cv2.remap(t, (uv[..., 0] * t.shape[1] - .5).astype('float32'), (uv[..., 1] * t.shape[0] - .5).astype('float32'), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype('float32'); c = m[..., :3]
-            if t.shape[2] > 3: on = on & (m[..., 3] > 127)
         else: c = np.broadcast_to(np.array(p['color'], 'float32'), (Hn, Wn, 3))
         if p.get('matcap') is not None:   # 見る向きで決まる光（髪のふち）を、明るさの足し算で重ねる
             q = R.get(vnormal(p['V'], p['T'])); r = np.radians(a); x = q[..., 0] * np.cos(r) + q[..., 2] * np.sin(r); y = q[..., 1]; o = np.sign(((q[..., 0] * np.sin(r) - q[..., 2] * np.cos(r)) * on).sum()) or 1; e = p['matcap']; e = (cv2.remap(e, ((x * o + 1) / 2 * len(e) - .5).astype('float32'), ((y * o + 1) / 2 * len(e) - .5).astype('float32'), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) / 255.) ** 2.2; b = p.get('rimtex')
