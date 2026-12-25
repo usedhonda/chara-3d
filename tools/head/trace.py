@@ -10,7 +10,7 @@ def eye(A, M, e, other=None):
     white = (rb < srb * .62) & (L > 150); yy, xx = np.mgrid[:A.shape[0], :A.shape[1]]; q = (xx - nx) * s
     box = (q > -.12 * wd) & (q < 1.06 * wd) & (yy > iy - .42 * wd) & (yy < iy + .42 * wd)
     # iris: 真ん中の高さで左右のはし、真下のはし
-    dark = (L < 150) & box; row = np.stack([dark[int(iy) + k] for k in range(4, 22, 3)]).mean(0) > .5
+    dark = (L < 150) & box; row = np.stack([dark[int(iy) + k] for k in ((0, 2, 4, 6, 8) if M.get('beard') else range(4, 22, 3))]).mean(0) > .5
     x0 = x1 = int(ix)
     while row[x0 - 1]: x0 -= 1
     while row[x1 + 1]: x1 += 1
@@ -56,6 +56,21 @@ def lip(A, M):
     y = smooth1(np.array(p[::-1], float) + y0, 3.); k = (xs >= xa) & (xs <= xb); return dict(x=xs[k].tolist(), y=y[k].tolist(), mid=(xa + xb) / 2, half=(xb - xa) / 2)
 
 def jaw(A, M):
+    """ひげのある顔用。口から外へ向かう光線の束の上で、「すぐ内がわが明るく、線の所が暗い」強さがいちばん大きい、なめらかな1本をつなぐ（動的計画法）。あごの先は chin_y の近くに限る。
+    元の jaw_plain は最初に当たる暗い所を選ぶので、ひげや唇の下の毛に当たって止まる"""
+    if not M.get('beard'): return jaw_plain(A, M)
+    L = gb(A, 1.6) @ LUM; O = np.array([(M['mouthL'][0] + M['mouthR'][0]) / 2, (M['mouthL'][1] + M['mouthR'][1]) / 2]); hw = abs(M['mouthL'][0] - M['mouthR'][0]) / 2; T = np.radians(np.arange(-82, 82.1, 1.)); r = np.arange(60., 4.2 * hw, .5); d = np.stack([np.sin(T), np.cos(T)], 1)
+    at = lambda q: cv2.remap(L.astype('float32'), (O[0] + d[:, :1] * q).astype('float32'), (O[1] + d[:, 1:] * q).astype('float32'), cv2.INTER_LINEAR)
+    v = at(r[None]); inn = np.mean([at(r[None] - k) for k in (8, 11, 14, 17, 20)], 0); e = np.clip(inn - v, 0, 110) * np.clip((inn - 105) / 40, 0, 1) * np.clip((150 - v) / 50, 0, 1); cost = 1 - e / 110
+    y = O[1] + d[:, 1:] * r[None]; k = np.abs(np.degrees(T)) < 8; cost[k] += (np.abs(y[k] - M['chin_y']) > 14) * 5
+    c = cost.copy(); b = np.zeros(c.shape, int); n = c.shape[1]
+    for i in range(1, len(T)):
+        q = np.stack([np.r_[np.full(max(-g, 0), 1e6), c[i - 1][max(g, 0):n + min(g, 0)], np.full(max(g, 0), 1e6)] + .012 * abs(g) for g in range(-14, 15)]); a = q.argmin(0); c[i] += q.min(0); b[i] = a - 14
+    j = [int(c[-1].argmin())]
+    for i in range(len(T) - 1, 0, -1): j.append(int(np.clip(j[-1] + b[i, j[-1]], 0, n - 1)))
+    R = smooth1(cv2.medianBlur(r[np.array(j[::-1])].astype('float32')[None], 5)[0], 1.5); print('beard jaw: weakest line strength', round(float(np.percentile([e[i, x] for i, x in enumerate(j[::-1])], 5)), 1)); return (O + d * R[:, None]).round(2).tolist()
+
+def jaw_plain(A, M):
     """あごの線（顔と首・髪のさかい）の真ん中。左右のほおの下から、あごの先まで"""
     f = gb(A, .8); L = f @ LUM; cy = M['chin_y']; mx = (M['mouthL'][0] + M['mouthR'][0]) / 2; my = (M['mouthL'][1] + M['mouthR'][1]) / 2; o = []; O = np.array([mx, my]); hw = abs(M['mouthL'][0] - M['mouthR'][0]) / 2; T = np.radians(np.arange(-82, 82.1, 1.))
     for t in T:
@@ -100,6 +115,12 @@ def byhand(J, c, G, M, u):
     print('face edge taken from face_line:', ' '.join(sorted(G))); return J.round(2).tolist(), out
 
 def brow(A, M):
+    """両方のまゆに5点ずつあるときは、鏡写しにせず、左右をべつべつに読む"""
+    if len(M.get('browL', [])) >= 5 and len(M.get('browR', [])) >= 5:
+        l, r = brow1(A, {k: v for k, v in M.items() if k != 'browR'}), brow1(A, {k: v for k, v in M.items() if k != 'browL'}); return dict(L=l['L'], R=r['R'], seen='L', good=l['good'], both=True)
+    return brow1(A, M)
+
+def brow1(A, M):
     side = 'L' if 'browL' in M else 'R'; P = np.array(M['brow' + side], float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.linspace(0, t[-1], 60); from scipy.interpolate import PchipInterpolator as PC; c = np.stack([PC(t, P[:, i])(u) for i in (0, 1)], 1); d = np.gradient(c, axis=0); d /= np.hypot(*d.T)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]; n *= np.sign(n[:, 1:]); L = gb(A, .7) @ LUM; r = np.arange(-24, 24.1, .5); q = c[:, None] + n[:, None] * r[None, :, None]; v = cv2.remap(L.astype('float32'), q[..., 0].astype('float32'), q[..., 1].astype('float32'), cv2.INTER_LINEAR); lev = 150.
     a, b = [], []
     for row in v:

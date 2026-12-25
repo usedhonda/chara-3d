@@ -23,7 +23,13 @@ Run `export PY=…` before starting because the scripts read this environment va
    ```text
    {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[frame,x,y],[frame,x,y],[frame,x,y],[frame,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y}
    ```
-   For a broad nose, add `"nose_width": pixels`, the distance from the outer edge of one nostril wing to the other in the 0° frame. Without it the tool builds the narrow nose of our own characters and the nose turns out pinched. This widens the nose; it does not correct wrong `nose_views`. If 30° passes but 45° and 60° stick out too far, reread the four `nose_views` first.
+   Add these to `marks.json` only when the character needs them. Our own characters use none of them.
+
+   | The character has | Add to `marks.json` |
+   |---|---|
+   | A broad nose | `"nose_width": pixels`, the distance between the outer edges of the nostril wings in the 0° frame, **and** `"tip_views": [[frame,x,y],[frame,x,y]]`, a copy of only the two 45° entries of `nose_views`. At 30° a broad nostril sticks out farther than the tip and spoils the reading. Together they took one face from five failed checks to one, with every nose row passing; the width alone still failed at 45° and 60° |
+   | A beard or dark shading on the cheek, in a video with a flat background | `"bg_edge": true`. The far cheek is read from the edge against the background instead of the skin color. One bearded face passed with it. On a clean-shaven face it made the cheek rows worse, so leave it out there |
+   | Nostril wings that still look flat after that | `"wings": [[x,y,z], …]`, points the surface must pass through: x from the face center, y the height, z the depth (negative = forward) |
    Leave out `skin_rb`. The setup script measures the cheeks and prints the threshold it chose.
 5. Run `$PY -I $T/setup.py $F/marks.json $F/config.json && bash $T/run.sh $F/config.json $F/out` (about a minute). Read the validation section and check that the final line reports a pass with no failing rows. The nose must project at least 85% of the reference in each view and 90–112% when averaged across left and right. The average deviation of the far cheek must be at most 3 pixels. In `$F/out/relief.jpg`, the top shows the video and the bottom shows the reconstruction. Green crosses mark the reference and red crosses mark the reconstructed features.
 6. **If it passes, skip to step 9. Leave the tilt and parameters as they are.**

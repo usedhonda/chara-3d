@@ -29,7 +29,7 @@ if __name__=='__main__':
     print('Surface depth Z in 1440 px reference coordinates, measured from eye center',{n:round(float((z-Z[:2].mean())*k),1) for n,z in zip(nm,Z)})
     for v in (30,45,60,-30,-45,-60):
         i=min(T,key=lambda q:abs(a[q]-v)); r=np.radians(a[i]); ref=T[i][:,0]-c-tx[i]; mod=(p[:,0]-c)*np.cos(r)+Z*np.sin(r); s=1 if v>0 else -1; e=[0,1] if abs(v)<60 else ([0] if v>0 else [1]); rn,mn=ref[2],mod[2]
-        J2=np.abs(Y-p[2,1])<=12*W/720; Q=P[J2].reshape(-1,3); Q=Q[np.abs(Q[:,0]-(p[0,0]+p[1,0]-2*c)/2)<20*W/720]; U_=Q[:,0]*np.cos(r)+Q[:,2]*np.sin(r); mn=U_.min() if s>0 else U_.max()  # 3Dの鼻先 = 鼻のまわりで、その向きでいちばん出ている所
+        J2=np.abs(Y-p[2,1])<=12*W/720; Q=P[J2].reshape(-1,3); Q=Q[np.abs(Q[:,0]-(p[0,0]+p[1,0]-2*c)/2)<cfg.get('nose_half',20*W/720)]; U_=Q[:,0]*np.cos(r)+Q[:,2]*np.sin(r); mn=U_.min() if s>0 else U_.max()  # 3Dの鼻先 = 鼻のまわりで、その向きでいちばん出ている所
         if abs(v)==60: J=np.abs(d['Y']-p[2,1])<=12*W/720; rn=(np.nanmin if s>0 else np.nanmax)(cv2.medianBlur(d['C'][i][J].astype('float32')[None],5))-tx[i]  # 60度では、鼻の印でなく輪郭の鼻先
         x,y=ref[e].mean()-rn,mod[e].mean()-mn; q=y/x; ok=q>=.85; bad+=not ok; NS.setdefault(abs(v),[]).append((x*s,y*s)); g=d['C'][i]-tx[i]; u=P[...,0]*np.cos(r)+P[...,2]*np.sin(r); sl=u.min(1) if v>0 else u.max(1); w=np.interp(d['Y'],Y,sl)-g; cy=cfg['contour_y']; w=w[np.isfinite(w)&(d['Y']>=(cy[0] if abs(v)<60 else p[2,1]))&(d['Y']<cy[1])]  # 60度の鼻より上は、読みが鼻すじの線になるので使わない（目の奥行きは目印で見ている）
         w=cv2.medianBlur(w.astype('float32')[None],5)[0]*k; o2=len(w)>0 and np.abs(w).mean()<=3; bad+=not o2

@@ -35,6 +35,7 @@ def run(d,m,cfg):
         q=[]
         for s_ in (-1,1): pr=guess(Y)*s_+c+cfg.get('xc',-.5); o,e=trace(G[i],Y,pr,s_,far=np.full(len(Y),.002)); o[(Y<I(352))|(Y>=I(499))]=np.nan; q.append(o-c)
         FR[i]=np.array(q)
+    if cfg.get('bg_edge'): import bgedge; B=bgedge.edges(F,d['a'],Y,cfg['chin']); q_=np.isfinite(B); C[q_]=B[q_]
     # コマの間で飛んだ所を捨てる
     q=C.copy()
     for i in range(len(f)):

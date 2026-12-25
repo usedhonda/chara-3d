@@ -27,7 +27,10 @@ def track_points(d,f,least=26,worst=.8):
         if sp_<30: continue
         r.append((x,q[:,1].mean(),z,d['fR'][j],sp_))
     return np.array(r)
-def mark_points(d,f,cfg):  # 目印（iris・鼻・口の端・目の端など）を正面から左右へ追い、奥行き Z を出す。左右で対になる物はならす。返す: 名前 → (X,Y,Z)
+def mark_points(d,f,cfg):
+    if cfg.get('tip_views'): cfg={**cfg,'nose_views':cfg['tip_views']}   # 広い鼻は、30度で小鼻が外に出る。鼻先の奥行きは45度だけで読む
+    return _marks(d,f,cfg)
+def _marks(d,f,cfg):  # 目印（iris・鼻・口の端・目の端など）を正面から左右へ追い、奥行き Z を出す。左右で対になる物はならす。返す: 名前 → (X,Y,Z)
     sys.path.insert(0,H+'/../check'); import relief,turn; F,_=turn.read(cfg['video']); F=F[:-1]; nm=list(cfg['marks']); p=np.array([cfg['marks'][n] for n in nm],float); T=relief.nose_views(relief.follow(F,d['a'],p),nm.index('nose'),d['a'],cfg); c=float(d['c']); o={}
     lo=min([abs(d['a'][int(v[0])]) for v in cfg['nose_views']])-1 if cfg.get('nose_views') else 8; kk=[i for i in T if 8<=abs(f[i])<=50]
     for j,n in enumerate(nm):
@@ -38,6 +41,7 @@ def mark_points(d,f,cfg):  # 目印（iris・鼻・口の端・目の端など�
     for n in list(o):
         if n.endswith('L') and n[:-1]+'R' in o: q=n[:-1]+'R'; z=(o[n][2]+o[q][2])/2; o[n][2]=o[q][2]=z
     if 'nose' in o: o['nose'][0]=cfg['xc']   # 鼻の印は少し横に描いてあるが、立体では鼻すじの真ん中の高さとして使う
+    for q,(X,y,z) in enumerate(cfg.get('wings',[])): o[f'wing{q}']=[X,y,z]   # 小鼻
     return o
 def nose_shift(cp,sil,mk,cfg,Yg):  # ななめの絵の鼻は、横顔の鼻先より少し前にある。その差の一部だけ、鼻すじ全体をなめらかに前へ出す（一点だけ引くとトゲになる）
     x,yn,z=mk.pop('nose'); a,b,c_=cfg['nose_span']; q=(np.abs(cp[:,0]-cfg['xc'])<25)&(np.abs(cp[:,1]-yn)<8); zp=np.percentile(cp[q,2],8); dz=(z-zp)*cfg.get('nose_take',.6); win=lambda y: np.where(y<yn,np.clip((y-a)/(yn-a),0,1),np.clip((c_-y)/(c_-b),0,1)); sm=lambda t:t*t*(3-2*t); print('nose tip: profile',round(zp,1),'oblique landmarks',round(z,1),'→ forward',round(dz,1))

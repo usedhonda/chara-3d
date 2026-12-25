@@ -38,8 +38,8 @@ The user supplies a **front-facing illustration with a usable head close-up and 
 | Loose hair between chin and shoulder; a shirt with an apron, or a buttoned jacket; trousers; flat shoes; standing | Built and tested, two characters |
 | A black-and-white drawing | Works after coloring it without redrawing it: [Art](character/01-art.md), "Black-and-white or manga artwork" |
 | Wrinkles, bags under the eyes, an older face | Set `"paint": {"face_lines": true}`, or the tools erase these lines as hair shadows. Tested on lines added to one of our own drawings; not yet on a finished older character. [Head](character/04-head.md), "Older, broader, or short-haired characters" |
-| A broad face or a broad nose | Broad face: give the edge by hand (`face_line`). Broad nose: `nose_width` widens it, but in our one trial it still stuck out too far at 45° and 60°. Tell the user the nose needs extra work. |
-| A beard | Not tried. |
+| A broad face or a broad nose | Broad face: give the edge by hand (`face_line`). Broad nose: `nose_width` with `tip_views` ([Face](character/03-face.md), step 4). The nose passed the face checks in one trial. |
+| A beard | Started. One bearded face passed the face checks with `bg_edge`; the chin line needs `beard`. The finished head has not been approved yet. |
 | Short hair | Started. The head builds to the end once `hull.tip` is set, and the outline came within about 6 px in one trial. The look has not been approved yet. Same section of the head guide. |
 | Ears fully visible on both sides; upswept or tied hair | The tool finds an ear only where hair surrounds it. Free ears must be added: [Extend](help/extend.md) |
 | A long open coat, scarf, necklaces, wide sleeves, skirt | Turntables work. Stage 5 needs new parts, one at a time: [Extend](help/extend.md) |

@@ -160,4 +160,5 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | Wrinkles, lines beside the mouth, or bags under the eyes are missing on the 3D | Thin lines near hair are removed as hair shadows. | Set `"paint": {"face_lines": true}` and rerun from `paint.py`. |
 | The outline is 20 px or more off all around, and the log prints a hair bottom near 1439 | Dark clothes were taken as hair. | Set `hull.tip` to the height where the hair ends. |
 | The ear shows a piece of neck | A strip of skin below the ear was taken as the ear. | Update the tools. An ear must now begin near eye height. |
-| The nose is pinched although the drawing has a broad one | The default nose is narrow. | Add `nose_width` to `marks.json` (stage 3). |
+| The nose is pinched although the drawing has a broad one, or it passes at 30° and sticks out at 45° and 60° | The default nose is narrow, and at 30° a broad nostril is read as the tip. | Add `nose_width` and `tip_views` to `marks.json` (stage 3). |
+| The chin line stops at the beard, or the far cheek is torn on a bearded face | Hair on the chin is as dark as the drawn line. | `beard` in `head.json`, `bg_edge` in `marks.json`. |

@@ -32,6 +32,7 @@ def read(cfg):
             if len(x)<4: continue
             e=edge(G[i][y],int(x[0] if s<0 else x[-1]),s)
             if e is not None: C[i,q]=e-c
+    if cfg.get('bg_edge'): import bgedge; B=bgedge.edges(F,a,Y,cfg['chin']); q=np.isfinite(B); d_=(B-c-C)[q&np.isfinite(C)]; print('background edge rows',int(q.sum()),'offset to skin edge',np.round(np.percentile(d_*np.sign(1),[10,50,90]),2)); C[q]=(B-c)[q]
     return dict(F=F,a=a,o=o,Y=Y,C=C,c=c,G=G,K=K)
 def face_angle(d,cfg,lim=80):  # 顔の中の点だけで求めた、顔の本当の角度。顔の外（髪・耳・首）の点は使わない
     a,c=d['a'],d['c']; N=len(a); box=cfg['front_box']; keep=[]; G=d['G']; M=np.zeros_like(d['K'])

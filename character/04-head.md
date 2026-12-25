@@ -24,6 +24,9 @@ Inputs are `$W/in/face.png` and the successful pair from stage 3: `marks2.json` 
    | A high forehead or very short hair | `"paint": {"hair_at": [x0, y0, x1, y1]}`, a box in `art.png` that contains only hair | The log prints `hair color` as blue, green, red. It must match the drawing |
    | Short hair, or a dark collar or jacket | `"hull": {"tip": Y}`, the height in `art.png` where the hair ends at the nape | The log prints `top and bottom of hair`. A bottom near 1439 means the clothes were taken as hair. Setting this moved the worst outline error from 66 to about 6 px |
    | A broad face: cyan in `trace.jpg` runs inside the cheek, or the log says `cheek … followed up to` far below the eyes | `"face_line": {"L": [[x, y], …], "R": […]}`: at least five points per side along the drawn edge, from beside the chin tip up to eye height | Cyan lies on the drawn edge on both sides |
+   | A beard | `"beard": true` under `marks`. The chin line is then searched as one smooth line instead of the first dark mark below the mouth | Cyan in `trace.jpg` runs along the chin, not through the beard. If it does not, use `face_line` |
+   | Heavy shading and many lines all over the face | `"paint": {"keep_art": true}` instead of `face_lines`. The drawn skin is used as it is; only eyes, lashes, and skin under the hair are filled | At 30°–60°, the drawn nose line now stays on the skin and can look doubled |
+   | Both brows fully visible, and not mirror images | Five points for `browL` **and** five for `browR` | Each brow is read and painted on its own |
    | A jaw line the tool cannot find (`JAW LINE NOT FOUND`) | `jaw_line` (table in step 6) | `far.py` no longer prints `NOT JUDGED` |
 
    `L` is the character's left, on the right of the picture. `ear: no ear found` is correct when hair covers the ears. If the drawing shows them, the ears are missing from the 3D: see `help/extend.md`.
