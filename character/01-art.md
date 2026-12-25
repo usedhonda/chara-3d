@@ -35,6 +35,17 @@ When the user asks for a new look ("change the character", "make it flashy"), ke
 3. Judge each draft beside the approved face at the same eye distance, beside the user's other characters, and in the framing where it will be seen.
 4. Keep what the user liked and change one thing per round. Offer one or two options.
 
+## Black-and-white or manga artwork
+
+- **Never let an image model color the face.** Asked only to add color, it redrew the face, and the user saw another person. Lay color over the original lines instead (multiply a color layer onto the drawing). An image model may color the clothes; put the original head back on top afterwards.
+- Leave the pupils and their highlights as they are. Coloring or moving them changed the person.
+- Vary the color by area so that the picture does not look flat: warmer on cheeks, nose, and ears, cooler under the chin; hair not pure black. Avoid strong painted light, because it ends up on the surface of the 3D.
+- If the comic has no color setting, offer two palettes and let the user choose.
+- A comic panel is often drawn from above or below. Straighten the head only; do not redraw it. Do not take body proportions from such a panel.
+- **A front view made from three-quarter panels tends to get a short nose and a younger face.** Take the distance from the eyes to the bottom of the nose, divided by the distance between the centers of the eyes, in the approved panels and in the new drawing. In one case it fell from 0.87–0.91 to 0.71–0.77, and those drawings were rejected. The number finds the error; the user decides on the likeness.
+- Go back to the original panels for every new attempt. Using your last result as the next reference adds up the errors.
+- Characters based on real people need that person's consent. Send only the drawing to outside services, never the photographs, and ask first.
+
 ## Procedure
 
 1. If the user already has an illustration, go to step 2. Otherwise, create three or four candidates. Include all of these requirements in the prompt:

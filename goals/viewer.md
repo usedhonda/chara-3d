@@ -19,6 +19,10 @@ for v in chara chara-app; do for k in face pose half; do $PY $S/tools/body/shots
 for k in face pose half; do $PY $S/tools/app/light.py compare $W/out/chara-$k.jpg $W/out/chara-app-$k.jpg; done
 ```
 
+Optional, before `light.py`, in this order: `$PY $S/tools/app/figure.py in.vrm out.vrm figure.json` makes the figure slimmer or fuller, and `$PY $S/tools/app/soft.py in.vrm out.vrm soft.json` adds soft movement to the chest or to ribbons. Neither overwrites its input; the settings are described at the top of each script. `light.py --lit 0.4` is for apps that light the character themselves, and `--names names.json` gives the meshes the names an app expects. Run the comparison on a build without `--lit`.
+
+Known limits: the light version still shows a slightly wavy apron seam and small dark spots at the armpit in the elbow picture, and a slightly rough edge on a neck ribbon. After `figure.py`, look at the armpits with the arms raised. These tools were tried on one character and not yet inside a real app.
+
 The first command limits the mesh to 150,000 triangles and each texture side to 1,024 pixels. It reports whether the output meets the app limits and leaves the face, eyes, and mouth intact. If the target app has different limits, append the triangle limit and texture limit in that order. The remaining commands compare the result with the full version. Also open the pairs side by side with the mouth open and the elbow and knee bent, and look for bright dots that the full version does not have; the average difference hides them. Deliver when both the limits and visual comparison pass. If any check fails, attach its output and stop with the original limits in place.
 
 ## App requirements table

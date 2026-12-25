@@ -31,6 +31,17 @@ The steps are the same for every answer, so the user can change their mind later
 
 The user supplies a **front-facing illustration with a usable head close-up and full-body view**, and access to a service such as Muse that generates video from an image. If both turntable clips already exist, begin at stage 3.
 
+**Check the character against this table before you promise anything**, and tell the user which parts need new tools.
+
+| The character has | State of the tools |
+|---|---|
+| Loose hair between chin and shoulder; a shirt with an apron, or a buttoned jacket; trousers; flat shoes; standing | Built and tested, two characters |
+| A black-and-white drawing | Works after coloring it without redrawing it: [Art](character/01-art.md), "Black-and-white or manga artwork" |
+| A beard, wrinkles, an older face | The face stage copies the drawing. Not tested; check the profile closely. |
+| Short or upswept hair with both ears free; tied hair | Not built yet. Stage 4 assumes locks beside the face. Extend the head tool first: [Extend](help/extend.md) |
+| A long open coat, scarf, necklaces, wide sleeves, skirt | Turntables work. Stage 5 needs new parts, one at a time: [Extend](help/extend.md) |
+| Seated or in another fixed pose | Turntables work. Stage 5 builds a standing body only. Ask for a standing drawing, or build the head alone. |
+
 | Stage | Guide | Assigned to | Output | Done when | Time |
 |---|---|---|---|---|---|
 | 0. Setup | [Setup](character/00-setup.md) and the requirements table in [Viewer and app](goals/viewer.md) | Coordinator | Environment, app requirements | `check-env.sh` passes | First run only |

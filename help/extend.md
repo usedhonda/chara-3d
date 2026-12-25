@@ -19,6 +19,14 @@ The lead model handles extensions. Read this guide when the image cannot be buil
 
 Components use row-by-column grids. Rows track height, and column 0 is directly behind the character. Return new components in the same format to reuse the outlines, rigging, and export code.
 
+## Characters that need this guide first
+
+- **Short or upswept hair with free ears.** Build the skull and both ears completely, then the hair as a cap that follows the outline of the turntable, with the drawn tips cut out along its edge. The hairline is visible all around, so trace it at every 30°. Skip the side-lock steps of `hair.py`.
+- **A long open coat.** Treat it as three parts: body, two front panels that hang free, and a back panel with its slits. The lining needs its own color and its own surface. Take the slits and the hem from the turntable. Keep the legs complete underneath.
+- **Scarf, tassels, necklaces.** Build them last, as separate parts on the chest bone, and paint each from the view that faces it.
+
+These are plans from studying three such characters, not finished tools. Record what works in your own copy.
+
 ## What worked in earlier builds
 
 - **Use the turntable and front illustration for different jobs.** Take depth and the back view from the video, and derive color and contours from the illustration.
