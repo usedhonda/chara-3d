@@ -1,60 +1,81 @@
 ---
 name: chara-3d
-description: Build and animate a rigged VRM 1.0 from a front-facing character illustration and image-to-video turntables. Use when asked to turn an illustrated character into 3D, make a VRM, or create character animation for an app or fighting game. Covers face, hair, body, expressions, prop handling, walking, 35 fighting motions, and a browser viewer. Intended for illustrated characters.
+description: Build and animate a rigged VRM 1.0 from a front-facing character illustration and image-to-video turntables. Use when asked to turn an illustrated character into 3D, make a VRM, or create a playable or animated character for a game, app, or video. Covers face, hair, body, expressions, a browser game page, 35 fighting moves, prop handling, walking, and a browser viewer. Intended for illustrated characters.
 metadata:
   short-description: Build an animated VRM from one character illustration
 ---
 
 # Build an animated 3D character from an illustration
 
-A higher-capability model coordinates the work. A worker model follows the guides and uses the tools to measure, render, and assemble the results. Sonnet 5.6 at medium effort was used for the worker trials. The workflow runs without a paid 3D generation service.
+## 1. Ask one question
 
-Start with a **front-facing illustration with a usable head close-up and full-body view**, and a service such as Muse that can generate video from an image. In stage 2, make one turntable clip of the head and one of the full body. Use them to recover depth and extract the side and back views. If you already have both turntables, you can begin at stage 3.
+What will the character be used for? Skip the question if the request already says. Ask in the user's language and offer only these choices.
 
-The coordinating model reads [Lessons learned](guides/lessons.md) once before starting.
+> **What will you use this character for?**
+> 1. **A game:** walks and fights with a keyboard or touch
+> 2. **A video:** performs a scene with props and camera moves
+> 3. **Not sure yet:** just the 3D character, ready for either later
 
-`$S` is the skill directory, `$W` is the work directory, and `$PY` is the Python interpreter selected in [Setup](guides/00-setup.md).
+In Japanese:
 
-## Ground rules
+> **このキャラを何に使いますか？**
+> 1. **ゲーム**：キーやタッチで歩き、技を出します
+> 2. **動画**：小物を使った演技を、カメラワーク付きで作ります
+> 3. **まだ決めていない**：3Dキャラだけ作ります。後からどちらにも使えます
 
-1. **Keep the selected front-facing face intact.** Project the pixels from that illustration onto the front of the model.
-2. **The user chooses the reference.** Ask before uploading the illustration to an external service or incurring a charge.
-3. **Stop a stage when it passes.** Further parameter tuning risks breaking the result.
-4. Workers keep the tools and thresholds fixed and edit the inputs specified by the guide.
-5. Use a separate model to inspect the full-size visuals for checks that require judgment. A numeric pass alone is insufficient for delivery.
+If the user names another use, say plainly that it has no ready-made kit. Offer to build the character and hand over the VRM file.
 
-## Stages
+## 2. Build the character
 
-Read the guide for the current stage.
+The steps are the same for every answer, so the user can change their mind later. A higher-capability model coordinates. A worker model (Sonnet 5.6 at medium effort in our trials) follows one guide at a time. No paid 3D generation service is needed.
 
-| Stage | Guide | Assigned to | Output | Completion check | Estimated time |
+The user supplies a **front-facing illustration with a usable head close-up and full-body view**, and access to a service such as Muse that generates video from an image. If both turntable clips already exist, begin at stage 3.
+
+| Stage | Guide | Assigned to | Output | Done when | Time |
 |---|---|---|---|---|---|
-| 0. Setup | [Setup](guides/00-setup.md), requirements table in [Stage 7](guides/07-page-and-app.md) | Coordinator | Environment and requirements | `check-env.sh` passes | First run only |
-| 1. Art | [Art](guides/01-art.md) | User-supplied art or an image model, selected by the user | Front-facing head and full-body image | User selects the reference | — |
-| 2. Turntables | [Turntables](guides/02-turntable.md) | Video service | `turn.mp4`, `body.mp4`, side and rear views | Both videos pass `turn.py`, the subject never blinks, and `prep.py` passes | — |
-| 3. Face geometry | [Face](guides/03-face.md) | Worker | `out/` or `out2/` | Validation passes | 3–10 min |
-| 4. Head | [Head](guides/04-head.md) | Worker | `head.pkl` | Traced lines align with the illustration | 5–10 min |
-| 5. Body and assembly | [Body](guides/05-body.md) | Worker | `chara.vrm` | Silhouette and front view pass. All eight visual checks pass. | 15–30 min |
-| 6. Motion | [Motion](guides/06-motion.md) | Worker | Motion and video | All-frame checks and all seven visual checks pass | 10–20 min |
-| 7. Viewer and app | [Viewer and app](guides/07-page-and-app.md) | Worker | `chara.html` and a lightweight model | Viewer opens without errors and the lightweight model passes | 5 min |
+| 0. Setup | [Setup](character/00-setup.md) and the requirements table in [Viewer and app](goals/viewer.md) | Coordinator | Environment, app requirements | `check-env.sh` passes | First run only |
+| 1. Art | [Art](character/01-art.md) | User or an image model | Front-facing head and full-body image | The user selects the reference | — |
+| 2. Turntables | [Turntables](character/02-turntable.md) | Video service | `turn.mp4`, `body.mp4`, side and rear views | Both videos pass `turn.py`, the subject never blinks, and `prep.py` passes | — |
+| 3. Face geometry | [Face](character/03-face.md) | Worker | `out/` or `out2/` | Validation passes | 3–10 min |
+| 4. Head | [Head](character/04-head.md) | Worker | `head.pkl` | The outline gate passes in all 36 directions, from above, and from below | 5–10 min |
+| 4b. Likeness, head | [Make it look like the character](help/likeness.md), rungs 0–6 | Coordinator | `outline.jpg`, `eyes.jpg`, `nose.jpg` | No rung fails | Until it passes; three attempts per defect |
+| 5. Body and assembly | [Body](character/05-body.md); for a suit jacket, also [Jacket](character/05b-jacket.md) | Worker | `chara.vrm` | Head and full-body overlays pass first, then the silhouette, front view, and all ten visual checks | 15–30 min |
+| 5b. Likeness, whole body | The same guide, all rungs | Coordinator, then a separate reviewer | `overlay.jpg`, `bodyturn.jpg` | No rung fails, and the blind ranking passes | Same |
 
 One worker may do stages 3–5 in sequence.
 
-| Optional workflow | Guide | Assigned to |
+### The first build will not look like the character
+
+None of ours did, not even when every check passed. This is the main work of the skill, and it has its own guide: **[Make it look like the character](help/likeness.md)**. The coordinator runs it after stage 4, again after stage 5, and whenever someone says "that is not her". In short:
+
+1. Put the 3D directly below the turntable frame of the same angle and size, all the way around.
+2. Repair in this order: reference → head size → hair shape → jaw and far cheek → inside of the hair → face depth → eyes when turned → collar and shoulders → body → lines and light → expressions. Fix the first one that fails before touching the next.
+3. Where a line is off, trace it from the frames and fit the surface to it. Do not tune numbers.
+4. After three attempts without a visible change, change how the part is built.
+
+As soon as a rough full character exists, send the user the viewer page and continue without waiting.
+
+## 3. Follow the goal
+
+| Answer | Guide | Result |
 |---|---|---|
-| Fighting motions and game export | [Fighting](guides/09-fight.md) | Worker for one character, coordinator for a two-character fight |
-| DJ performance | [DJ performance](guides/10-dj.md) describes the method and measurements | Coordinator |
-| New hairstyles or clothes | [Extend the skill](guides/08-extend.md) | Coordinator |
+| Game | [Game](goals/game.md) | A page where the player walks, guards, and attacks, and a character module for a web game |
+| Video | [Video](goals/video.md) | A filmed scene with props and a moving camera |
+| Not sure yet | [Viewer and app](goals/viewer.md) | A page to rotate and inspect the character, and a lightweight VRM. Tell the user that both options remain open. |
 
-## Coordinate the work
+To go further: [add a motion](motions/README.md), use the [35 fighting moves](motions/fighting.md) in another engine or a two-character fight, or [support other hair or clothes](help/extend.md).
 
-1. Check the supported shapes in [Art](guides/01-art.md). Tell the user before starting if the hair or clothes fall outside the standard workflow.
-2. Fill in one of the [worker briefs](guides/briefs.md). Withhold reference answers and previous results. Use the guide's own wording for landmark placement.
-3. Open at least one full-size result when the worker reports back and check it against the pass/fail report.
-4. Send the results from stages 5 and 6 to a separate visual reviewer. For corrections and work outside the guide, use terms and measurements from the [glossary](guides/glossary.md).
-5. Take over once a problem reaches the guide's retry limit. Read [Troubleshooting](guides/symptoms.md), check the landmark readings, then the input art and clips, then the tool. Add one row to the troubleshooting guide when you resolve a new problem.
-6. At the end of each stage, write three lines in `$W/state.md`: the best version, what was decided, and what to do next.
+## Ground rules
 
-Deliver once serious defects such as holes, a flat face, doubled outlines, intersections, or sliding feet are gone. Summarize remaining minor issues for the user.
+`$S` is this directory, `$W` is the work directory, and `$PY` is the Python interpreter selected in [Setup](character/00-setup.md). The coordinating model reads [Coordinate and judge](help/coordinator.md), [Make it look like the character](help/likeness.md), and [Lessons learned](help/lessons.md) before starting.
 
-See [Third-party notices](THIRD-PARTY.md) for bundled data and dependency terms.
+1. **Outline first.** Check the outline in all directions against the turntable before touching the face or the clothes, and again after every rebuild.
+2. **Keep the selected front-facing face intact.** Project the pixels from that illustration onto the front of the model.
+3. **Compare only with the source.** Place the 3D next to the selected illustration and the turntable frame from the same angle. Never use your own render as a reference. When a pose or angle has no reference, write "not checked against a reference". Build parts that no picture shows (palms, soles, inside of the hair) in a simple shape and list them the same way.
+4. **Do not call your own work good.** Report defects. A numeric pass alone is insufficient for delivery, and a separate model inspects the full-size visuals.
+5. **The user chooses the reference.** Ask before uploading the illustration to an external service or incurring a charge.
+6. **Settle conflicts between references before building.** Priority: the selected front illustration for the face and all colors, the head turntable for head shape from other angles, the full-body illustration for proportions, the full-body turntable for body shape from other angles. Write any known conflict in `$W/state.md`.
+7. **Stop a stage when it passes.** Further parameter tuning risks breaking the result.
+8. Workers keep the tools and thresholds fixed and edit the inputs specified by the guide.
+
+When something fails, look it up in [Troubleshooting](help/symptoms.md). Use the [briefs](help/briefs.md) and the [glossary](help/glossary.md) to instruct workers. See [Third-party notices](THIRD-PARTY.md) for bundled data and dependency terms.

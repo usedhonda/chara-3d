@@ -22,7 +22,8 @@ $W/in/     face.png (square head crop), turn.mp4 (head turntable)
            side.png and back.png (frames extracted from the full-body video)
 $W/face/   Stage 3: face geometry    $W/head/   Stage 4: head
 $W/body/   Stage 5: body and assembly
-$W/move/   Stage 6: motion          $W/out/    deliverables
+$W/move/   motions and films        $W/fight/, $W/game/   fighting moves and the game page
+$W/out/    deliverables
 ```
 
 Keep the received inputs in `$W/in/` intact while working.

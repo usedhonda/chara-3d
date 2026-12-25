@@ -1,5 +1,5 @@
 """絵を動画に重ね、以後の道具が使う材料を作る。使い方: prep.py 正面の絵.png 目印.json 顔の出力フォルダー 作業フォルダー
-目印.json と顔の出力フォルダーは、face/GUIDE.md でPASSしたほう（傾きを直したなら marks2.json と out2）を渡す。
+目印.json と顔の出力フォルダーは、character/03-face.md でPASSしたほう（傾きを直したなら marks2.json と out2）を渡す。
 できる物: art.png（1440四方。動画の最初のコマ×2 と同じ位置）、head.json（場所の記録）"""
 import sys, os, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + '/../lib')

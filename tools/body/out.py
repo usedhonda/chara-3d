@@ -91,7 +91,7 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
     for p in parts:
         V = m(p['V']).astype('float32'); T = np.asarray(p['T'], 'int64')
         J, W = _weights(p['J'], p['W']); assert len(V) == len(J) == len(W) and J.max() < nn and T.max() < len(V), p['name'] + ': vertex, bone, and triangle counts are inconsistent'
-        at = dict(POSITION=acc(V, 5126, 'VEC3', 34962, True), NORMAL=acc(_normals(V.astype(float), T).astype('float32'), 5126, 'VEC3', 34962),
+        at = dict(POSITION=acc(V, 5126, 'VEC3', 34962, True), NORMAL=acc((np.asarray(p['N'], float) * [1, -1, -1] if p.get('N') is not None else _normals(V.astype(float), T)).astype('float32'), 5126, 'VEC3', 34962),
                   JOINTS_0=acc(J, 5121, 'VEC4', 34962), WEIGHTS_0=acc(W, 5123, 'VEC4', 34962, normalized=True))
         tex = None
         if p.get('tex') is not None: at['TEXCOORD_0'] = acc(np.asarray(p['UV'], 'float32'), 5126, 'VEC2', 34962); tex = texture(p['tex'])
@@ -100,7 +100,14 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
         if tex is not None: mat['pbrMetallicRoughness']['baseColorTexture'] = dict(index=tex)
         if p.get('blend'): mat['alphaMode'] = 'BLEND'
         elif p.get('cut'): mat.update(alphaMode='MASK', alphaCutoff=.5)
-        if p.get('rim') and not p.get('stage'):  # ふちの光。光に左右されないよう、色は emissive に置く
+        glow = {}
+        if p.get('matcap') is not None:   # 髪のふちの光: 見る向きで決まる光の絵（matcap）に、毛すじごとの強弱（rimtex）をかけて足す
+            glow = dict(matcapFactor=[1., 1., 1.], matcapTexture=dict(index=texture(p['matcap'])), parametricRimColorFactor=[0., 0., 0.], rimLightingMixFactor=0.)
+            if p.get('rimtex') is not None: glow['rimMultiplyTexture'] = dict(index=texture(p['rimtex']))
+        if glow and not p.get('stage'):
+            mat['pbrMetallicRoughness']['baseColorFactor'] = [0., 0., 0., 1.]; mat['emissiveFactor'] = [1., 1., 1.]; mat['emissiveTexture'] = dict(index=tex)
+            mat['extensions'] = {'VRMC_materials_mtoon': dict(specVersion='1.0', shadeColorFactor=[0, 0, 0], **glow)}; used.add('VRMC_materials_mtoon')
+        elif p.get('rim') and not p.get('stage'):  # ふちの光。光に左右されないよう、色は emissive に置く
             mat['pbrMetallicRoughness']['baseColorFactor'] = [0., 0., 0., 1.]; mat['emissiveFactor'] = [1., 1., 1.]; mat['emissiveTexture'] = dict(index=tex)
             mat['extensions'] = {'VRMC_materials_mtoon': dict(specVersion='1.0', shadeColorFactor=[0, 0, 0], matcapFactor=[0, 0, 0], parametricRimColorFactor=[float(v) for v in _linear(p['rim'][0])],
                                                                parametricRimFresnelPowerFactor=p['rim'][1], parametricRimLiftFactor=0., rimLightingMixFactor=0.)}; used.add('VRMC_materials_mtoon')
@@ -108,7 +115,7 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
             ea,eb=p['stage']; col=np.array(base[:3]); lit=(col*np.array(eb)).round(5).tolist(); mat['pbrMetallicRoughness']['baseColorFactor']=[*lit,1.]; mat['emissiveFactor']=(col*np.array(ea)).round(5).tolist(); mt=dict(specVersion='1.0',shadeColorFactor=lit,matcapFactor=[0,0,0],shadingToonyFactor=0.,giEqualizationFactor=1.)
             if tex is not None: mat['emissiveTexture']=dict(index=tex); mt['shadeMultiplyTexture']=dict(index=tex)
             if p.get('rim'): mt.update(parametricRimColorFactor=[float(v) for v in _linear(p['rim'][0])],parametricRimFresnelPowerFactor=p['rim'][1],parametricRimLiftFactor=0.,rimLightingMixFactor=0.)
-            mat['extensions']={'VRMC_materials_mtoon':mt}; used.add('VRMC_materials_mtoon')
+            mt.update(glow); mat['extensions']={'VRMC_materials_mtoon':mt}; used.add('VRMC_materials_mtoon')
         elif p.get('blend') and ordered:  # MToon で描く順を指定。光に左右されないよう、色は emissive に置く
             mat['pbrMetallicRoughness']['baseColorFactor'] = [0., 0., 0., 1.]; mat['emissiveFactor'] = base[:3]
             if tex is not None: mat['emissiveTexture'] = dict(index=tex)

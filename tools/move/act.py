@@ -1,5 +1,5 @@
 """台本（JSON）から、道具を持って動く演技を作る: act.py キャラ.vrm 台本.json 出力.json
-物の動きを先に決め、手はその持つ所に付いていく。だから持っている間、手と物は離れない。台本の書き方は guides/06-motion.md"""
+物の動きを先に決め、手はその持つ所に付いていく。だから持っている間、手と物は離れない。台本の書き方は motions/README.md"""
 import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, props as PR, camera as cam, grip as G
 from skel import *
@@ -16,7 +16,9 @@ class Act:
             d, sh = PR.export(v['shape'], **v.get('opt', {})); s.shape[k], s.defs[k] = sh, d; K = [[0, v['pos'], v.get('yaw', 0), 0]] + v.get('keys', []); pos, yaw, tilt = keys(s.t, K, 1), keys(s.t, K, 2)[:, 0], keys(s.t, K, 3)[:, 0]
             for m in v.get('lift', []): t0, t1, h = m; u = np.clip((s.t - t0) / (t1 - t0), 0, 1); pos[:, 1] += h * np.sin(np.pi * ss(u)) ** 1.
             for t0, t1, rad, hz in v.get('circle', []): e = ss((s.t - t0) / .7) * (1 - ss((s.t - t1 + .7) / .7)); a = 2 * np.pi * hz * (s.t - t0); pos[:, 0] += e * rad * np.cos(a); pos[:, 2] += e * rad * np.sin(a)
-            rot = ry(yaw) * rz(-tilt); s.P[k] = [pos, rot]; s.base[k] = pos
+            rot = ry(yaw) * rz(-tilt)
+            if v.get('pitch'): rot = R.from_rotvec(np.radians(keys(s.t, v['pitch'], 1)) * [1., 0, 0]) * rot   # 前後のかたむき（−で上が後ろへ）。受話器のように、斜めに持つ物
+            s.P[k] = [pos, rot]; s.base[k] = pos
         for k, v in q['set'].items():   # 傾けるときの中心を、底ではなく注ぎ口や重心へ
             if v.get('pivot'): c = np.array(s.shape[k]['point'][v['pivot']]); pos, rot = s.P[k]; y = ry(keys(s.t, [[0, v['pos'], v.get('yaw', 0), 0]] + v.get('keys', []), 2)[:, 0]); s.P[k][0] = pos + y.apply(c) - rot.apply(c)
             if v.get('on'): o = s.P[v['on']]; pos, rot = s.P[k]; s.P[k] = [o[0] + o[1].apply(pos), o[1] * rot]
@@ -88,7 +90,7 @@ class Act:
         def go(k, J=J):   # k = 離れる量, 近づく量, 上へ, 体の側へ, 横へ, 上下を先に（下から来る時は先に上げ、下へ行く時は後で下げる）
             y = ss(np.clip(u * k[5], 0, 1)) if b['W'][int(tb * s.fps) - 1, 1] > a['W'][int(ta * s.fps), 1] else ss(np.clip(1 - (1 - u) * k[5], 0, 1)); l = line.copy(); l[:, 1] = a['W'][:, 1] * (1 - y) + b['W'][:, 1] * y
             W = l + a['Q'].apply(a['back'] * [g, 1, 1]) * k[0] * hill(u / .7) + b['Q'].apply(b['back'] * [g, 1, 1]) * k[1] * hill((u - .3) / .7) + np.array([k[4], k[2], -k[3]]) * hill(u); far = np.flatnonzero((t < tb) & (np.linalg.norm(W - b['W'], axis=1) > .009)); tc = np.clip(t[far[-1]] if len(far) else tb - .3, tb - .42, tb - .17)
-            V = along(a, 1 - (t - ta + .14) / .30); V = V + (along(b, (t - tc) / (tb - tc)) - V) * ss((t - ta - .10) / max((tb - ta) * .5, .1))[:, None]; Z, r, _ = s.points(sd, J, W, Q, V); arm = np.stack([W[J] + Q[J].apply([-g * x, 0, 0]) for x in (.06, .11, .16)], 1); d = s.gaps(J, np.concatenate([Z, arm], 1), np.r_[r, [.024 * s.sk.scale] * 3]); c = sum(np.maximum(-x - .003, 0).sum() for x in d.values()) + np.maximum(np.linalg.norm(W[J] - A[J], axis=1) - cap, 0).sum() * 3; o = s.hands.get('right' if sd == 'left' else 'left')
+            V = along(a, 1 - (t - ta + .14) / .30); V = V + (along(b, (t - tc) / (tb - tc)) - V) * ss((t - ta - .10) / max((tb - ta) * .5, .1))[:, None]; V[:, 16:] += (G.REST[16:] - V[:, 16:]) * .85 * hill((u - .15) / .75); Z, r, _ = s.points(sd, J, W, Q, V); arm = np.stack([W[J] + Q[J].apply([-g * x, 0, 0]) for x in (.06, .11, .16)], 1); d = s.gaps(J, np.concatenate([Z, arm], 1), np.r_[r, [.024 * s.sk.scale] * 3]); c = sum(np.maximum(-x - .003, 0).sum() for x in d.values()) + np.maximum(np.linalg.norm(W[J] - A[J], axis=1) - cap, 0).sum() * 3; o = s.hands.get('right' if sd == 'left' else 'left')
             if o: Y, ry_, _ = s.points('right' if sd == 'left' else 'left', J, o['W'], o['Q'], o['V'], 45); c += np.maximum(r[:45, None] + ry_ - np.linalg.norm(Z[:, :45, None] - Y[:, None], axis=3) - .002, 0).sum()
             if c < 1e-4 or c < best_c[0]: inf = s.sk.arm(sd, Qc[J], {n_: P[n_][J] for n_ in ('chest', sd + 'Shoulder')}, W[J], Q[J], still=True)[2]; c += np.maximum(inf['clash'] - .007, 0).sum() * 2 + np.maximum(inf['wrist'] - 60, 0).sum() * 2e-4   # 腕が胴に当たらないか、手首が曲がりすぎないか
             best_c[0] = min(best_c[0], max(c, 1e-6)); return c, W, V, k
@@ -117,6 +119,10 @@ class Act:
             rest = dict(W=A + unit(dn) * (sum(l) * .985), Q=handrot(sd, np.tile([g * .16, -.97, .22], (n, 1)), np.tile([-g * .95, -.1, -.1], (n, 1))), V=G.REST, open=G.REST, way=np.tile(G.REST, (15, 1)), back=np.zeros(3)); now, free = rest, 0.; M = dict(W=rest['W'].copy(), Q=rest['Q'], V=np.tile(G.REST, (n, 1))); held = []
             for i, e in enumerate(H):
                 t0, t1, lv = e['from'], e['to'], e.get('leave', .7); nx = H[i + 1] if i + 1 < len(H) else None; cap = sum(l) * .996; ta = max(t0 - e.get('reach', .9), free); o = s.grip(sd, e, Qc, P)
+                if t0 <= .05:   # 始めから持っている
+                    M['W'], M['Q'], M['V'] = o['W'].copy(), o['Q'], np.broadcast_to(o['V'], (n, np.shape(o['V'])[-1])).copy(); held.append(dict(o, t=(t0, t1), name=e.get('grip') or ('resting on the table' if o['kind'] == 'table' else 'in midair'))); now, free = o, t1 + .12
+                    if nx is None and t1 < t[-1] - .3 or nx is not None and nx['from'] - nx.get('reach', .9) > t1 + lv + .1: s.travel(sd, M, o, rest, free, free + lv, A, sum(l) * .996, Qc, P); now, free = rest, free + lv
+                    continue
                 if 'grip' in e:   # 指を入れる時と抜く時に、どこにも当たらない持ち方を選ぶ
                     j = np.arange(int(t0 * s.fps), min(int(t1 * s.fps), n - 1) + 1, 6)
                     def cost(o): w_ = sk.arm(sd, Qc[j], {b_: P[b_][j] for b_ in ('chest', sd + 'Shoulder')}, o['W'][j], o['Q'][j], still=True)[2]; c = max(w_['wrist'].max() - 60, 0) * .01 + max(w_['miss'].max() - .002, 0) * 20 + max(w_['clash'].max() - .010, 0) * 20 + s.travel(sd, dict(M), now, o, ta, t0, A, cap, Qc, P); return c + (s.travel(sd, dict(M), o, rest, t1 + .12, t1 + .12 + lv, A, cap, Qc, P) if t1 < t[-1] - .3 and c < 9 else 0)
@@ -147,6 +153,10 @@ def fingers(sk, Q, sd, V):
         r = Q[sd + 'Hand']
         for l in L:
             if sd + f + l in sk.T: r = r * F[sd + f + l]; Q[sd + f + l] = r
+def smile(face):
+    """目を開けた笑顔 happy が 0.5 を超える所（目の形が変わって、別人に見える）。face はキーの並び（act）か、ずっと同じ表情（walk）"""
+    if isinstance(face, dict): return [f'face: happy {face["happy"]:g} changes the eyes (limit 0.5). Replace with "face": {json.dumps({**face, "happy": .5})}. For a closed-eye smile use "joy".'] if face.get('happy', 0) > .5 else []
+    return [f'face at {a[0]:g}s: happy {a[1]["happy"]:g} changes the eyes (limit 0.5). Replace the row with {json.dumps([a[0], {**a[1], "happy": .5}, *a[2:]])}. For a closed-eye smile use "joy".' for a in face if a[1].get('happy', 0) > .5]
 def row(k): return '[' + ', '.join(f'{v:g}' if not isinstance(v, (list, tuple, np.ndarray)) else '[' + ', '.join(f'{x:g}' for x in np.round(v, 3)) + ']' for v in k) + ']'
 def rows(s, k, t0, t1):
     """物 k の keys のうち、t0〜t1 秒の形を決めている行の番号。同じ場所・同じ向きで続く行は、いっしょに変える"""
@@ -221,6 +231,7 @@ def check(s):
         at = lambda x: f'{s.t[x.argmax()]:.1f}s'; o = out[sd]; n_ = NAME[sd]
         if o['miss_mm'] >= 3: hit.append(f"{n_} is {o['miss_mm']:.0f} mm short of its target ({at(inf['miss'])}). {advise(s, sd, s.t[inf['miss'].argmax()])}")
         if o['wrist'] >= 65: hit.append(f"{n_} bends {o['wrist']:.0f}° at the wrist ({at(inf['wrist'])}). {advise(s, sd, s.t[inf['wrist'].argmax()])}")
+        if inf['back'].max() >= 45: hit.append(f"{n_} elbow goes {inf['back'].max():.0f}° behind the shoulder ({at(inf['back'])}), which a real shoulder cannot do. Slant the prop with pitch, or move it 5 cm forward, so the forearm comes from below.")
         if o['clash_mm'] >= 12: hit.append(f"{n_} arm penetrates the torso by {o['clash_mm']:.0f} mm ({at(inf['clash'])}). {advise(s, sd, s.t[inf['clash'].argmax()])}")
         if o['hand_acc'] >= 40: hit.append(f"{n_} moves abruptly ({o['acc_at']:.1f}s). Increase the adjacent hands reach or leave by 0.3. Space prop keys at least 0.5 seconds apart.")
         if o['foot_slip_mm'] >= 3: hit.append(f"{n_} side foot slides {o['foot_slip_mm']:.0f} mm. Reduce shift and lean.")
@@ -238,6 +249,18 @@ def check(s):
             d[use] = 0
             if d.max() > .008: hit.append(f'{NAME[sd]} forearm penetrates {k} by {d.max() * 1000:.0f} mm ({s.t[J][d.argmax()]:.1f}s).')
     N = [k for k in s.P if s.q['set'][k]['shape'] != 'table']
+    # 手と持ち物が、頭・髪・頭の飾りに入っていないか。わざと当てる物は、台本の touch に ["物", "head"]
+    Hq, Hp = s.Q['head'], P['head']; near = lambda k: [k, 'head'] in s.q.get('touch', []) or ['head', k] in s.q.get('touch', [])
+    def deep(X, r, J_): m = X.shape[1]; return s.sk.inhead(X.reshape(-1, 3), r, Hq[np.repeat(J_, m)], np.repeat(Hp[J_], m, 0)).reshape(X.shape[:2])
+    for sd in SG:
+        o = s.hands[sd]; J_ = np.arange(0, s.n, 2); Z, r = o['Z'], o['r']; d = deep(Z, np.tile(r, len(J_)), J_).max(1)
+        for e in o['held']:
+            if e['kind'] != 'rest' and near(e['name'].split('.')[0]): d[(s.t[J_] > e['t'][0] - .3) & (s.t[J_] < e['t'][1] + .3)] = 0
+        if d.max() > .008: u = s.t[J_][d > .008]; hit.append(f'{NAME[sd]} enters the head or hair by {d.max() * 1000:.0f} mm ({u[0]:.1f}–{u[-1]:.1f}s). Move the spot, grip prop, or keys away from the head (forward by 0.08 or down by 0.08).')
+    for k in N:
+        if near(k): continue
+        X = W3(k); d = deep(X, .0, J).max(1)
+        if d.max() > .008: u = s.t[J][d > .008]; hit.append(f'{k} enters the head or hair by {d.max() * 1000:.0f} mm ({u[0]:.1f}–{u[-1]:.1f}s). Move its pos or keys away from the head, or add ["{k}", "head"] to touch if it is meant to rest there.')
     for a, k in enumerate(N):
         for l in N[a + 1:]:
             if s.q['set'][k].get('on') == l or s.q['set'][l].get('on') == k or [k, l] in s.q.get('touch', []) or [l, k] in s.q.get('touch', []): continue
@@ -246,6 +269,8 @@ def check(s):
             c = lambda X, Y: ((np.abs(X[:, None, 1] - Y[None, :, 1]) < .012) & (np.hypot(*(X[:, None, [0, 2]] - np.median(Y[:, [0, 2]], 0)).transpose(2, 0, 1)) < .82 * np.hypot(*(Y[None][:, :, [0, 2]] - np.median(Y[:, [0, 2]], 0)).transpose(2, 0, 1)))).any()
             bad_ = [j for j in m if cKDTree(A[j]).query(B[j])[0].min() < .006 and c(A[j], B[j]) and c(B[j], A[j])]
             if bad_: hit.append(f'{k} overlaps {l} ({s.t[J][bad_[0]]:.1f}–{s.t[J][bad_[-1]]:.1f}s). {apart(s, k, l, J[bad_[0]], J[bad_[-1]])}')
-    print('Metrics:', json.dumps(out, ensure_ascii=False)); print('PASS' if not hit else 'FAIL. Fix the following %d issues' % len(hit)); [print(f'  {i + 1}.', h) for i, h in enumerate(hit)]; return not hit
+    v, at_, b = spin(clip(sk, '', '', s.fps, s.Q, s.hips))
+    if v > 25: hit.append(f'{b} turns {v:.0f} degrees in one frame ({at_:.2f}s; limit 25). Increase the adjacent hands reach or leave by 0.3, or separate the keys in look, nod, turn, or tilt by at least 0.3 seconds.')
+    print(f'Largest one-frame joint turn: {v:.1f} degrees ({b}, {at_:.2f}s)'); [print('Warning:', w) for w in smile(s.q.get('face', []))]; print('Metrics:', json.dumps(out, ensure_ascii=False)); print('PASS' if not hit else 'FAIL. Fix the following %d issues' % len(hit)); [print(f'  {i + 1}.', h) for i, h in enumerate(hit)]; return not hit
 if __name__ == '__main__':
     sk = Skel(sys.argv[1]); q = json.load(open(sys.argv[2])); PR.load(q, os.path.dirname(sys.argv[2])); PR.fit(q, sk); a = Act(sk, q); c = a.run(); fine = cam.put(c, q, os.path.dirname(sys.argv[2])); json.dump(c, open(sys.argv[3], 'w'), ensure_ascii=False, separators=(',', ':')); ok = check(a) and fine; print(sys.argv[3], os.path.getsize(sys.argv[3]) // 1000, 'KB', c['frames'], 'frames'); sys.exit(0 if ok else 1)

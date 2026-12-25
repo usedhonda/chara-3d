@@ -1,5 +1,5 @@
 """全身の一周動画から、真横と真後ろのコマを選んで取り出す: sides.py body.mp4 出力フォルダー [横の秒 後ろの秒]
-真横 = 手前の足と奥の足がいちばん重なるコマ。真後ろ = 輪郭がいちばん左右対称なコマ。どちらも予定の秒（動画の 1/4 と 1/2）の前後 0.8 秒から探す"""
+真横 = 手前の足と奥の足がいちばん重なるコマ。真後ろ = 輪郭がいちばん左右対称なコマ。どちらも予定の秒（動画の 1/4 と 1/2）の前後 1.5 秒から探す（実際の動画は予定から1秒近くずれる）"""
 import sys, os, cv2, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from prep import mask
@@ -10,6 +10,6 @@ def main(src, out, *at):
     def even(m): x = np.flatnonzero(m.any(0)); w = m[:, x[0]:x[-1] + 1]; f = w[:, ::-1]; return -(w & f).sum() / (w | f).sum()
     for k, (name, part, cost) in enumerate((('side', .25, legs), ('back', .5, even))):
         if len(at) > k: i = round(float(at[k]) * fps)
-        else: c = part * (n - 1); I = [int(i) for i in np.arange(max(c - .8 * fps, 0), min(c + .8 * fps, n - 1), max(fps / 24, 1))]; i = min(I, key=lambda i: cost(mask(frame(i))[0]))
+        else: c = part * (n - 1); I = [int(i) for i in np.arange(max(c - 1.5 * fps, 0), min(c + 1.5 * fps, n - 1), max(fps / 24, 1))]; i = min(I, key=lambda i: cost(mask(frame(i))[0]))
         cv2.imwrite(f'{out}/{name}.png', frame(i)); print(f'{name}: frame at {i / fps:.2f}s → {out}/{name}.png')
 if __name__ == '__main__': main(*sys.argv[1:])

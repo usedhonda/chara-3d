@@ -8,10 +8,15 @@ def mask(a, tol=9):
 def runs(row):
     """1行の中の、ひと続きの所 [(左,右)…]"""
     d = np.diff(np.r_[0, row.astype(int), 0]); return list(zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1) - 1))
+def flat(a):
+    """紙のざらつきのある背景を、1色にならす。もともと平らな背景なら何もしない"""
+    h = a.shape[0]; m, bg = mask(a, 26); d = np.abs(cv2.GaussianBlur(a.astype('float32'), (0, 0), max(h / 1536, .8)) - bg).max(2); far = cv2.dilate(m.astype('uint8'), np.ones((9, 9), 'uint8')) == 0
+    if (d[far] > 9).mean() < .01: return a
+    k = np.clip(cv2.GaussianBlur(cv2.dilate(m.astype('uint8'), np.ones((3, 3), 'uint8')).astype('float32'), (0, 0), .7), 0, 1)[..., None]; print('Flattened the paper texture in the background'); return (a * k + bg * (1 - k)).clip(0, 255).astype('uint8')
 def main(front, side, back, W):
     os.makedirs(W, exist_ok=True); O = {}; I = []; ok = True
     for n, f in (('front', front), ('side', side), ('back', back)):
-        a = cv2.imread(f); m, bg = mask(a); y = np.flatnonzero(m.sum(1) > 2); s = (GROUND - TOP) / (y[-1] - y[0]); at = lambda v: int(y[0] + (v - TOP) / s)
+        a = flat(cv2.imread(f)); m, bg = mask(a); y = np.flatnonzero(m.sum(1) > 2); s = (GROUND - TOP) / (y[-1] - y[0]); at = lambda v: int(y[0] + (v - TOP) / s)
         if n == 'side': c = np.mean([(r := np.flatnonzero(m[at(v)]))[[0, -1]].mean() for v in range(1395, 1415, 4)]); x0 = Z0   # 足首の真ん中を、奥行き 0 とする
         else: c = np.median([np.flatnonzero(m[at(v)])[[0, -1]].mean() for v in list(range(60, 200, 10)) + list(range(1000, 1400, 20))]); x0 = CX
         M = np.array([[s, 0, x0 - c * s], [0, s, TOP - y[0] * s]]); b = cv2.warpAffine(a, M, (1024, 1536), flags=cv2.INTER_AREA if s < .7 else cv2.INTER_LANCZOS4, borderValue=[float(v) for v in bg]); cv2.imwrite(f'{W}/{n}.png', b); m, _ = mask(b); O[n] = dict(scale=round(float(s), 4), bg=[float(v) for v in bg]); I.append(b)

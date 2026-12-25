@@ -2,11 +2,13 @@
 # 座標: u = 画面の横 - 回る中心。X = 正面の絵の横（本人の左が＋）、Z = 奥が＋（前が−）。a = 向き（＋で本人の左が手前）。 u = X cos a + Z sin a
 import sys,os,json,time; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H+'/../lib')
 import cv2,numpy as np,turn,cam
-def skin(f,t): f=f.astype(int); return (f[...,2]-f[...,0]>t[0])&(f[...,2]>t[1])      # 赤と青の差、明るさ
+def ground(f,tol=14):  # 画面のふちとつながる地の色。紙の地は肌と色が近いので、色だけでは分けられない
+    s=f.shape[1]//24; b=np.median(np.r_[f[:s,:s].reshape(-1,3),f[:s,-s:].reshape(-1,3)],0); k=(np.abs(cv2.GaussianBlur(f,(0,0),1.).astype(int)-b).max(2)<tol).astype('uint8'); n,l=cv2.connectedComponents(k,connectivity=4); r=np.unique(np.r_[l[0],l[-1],l[:,0],l[:,-1]]); return cv2.dilate(np.isin(l,r[r>0]).astype('uint8'),np.ones((5,5),'uint8'))>0
+def skin(f,t): g=f.astype(int); k=(g[...,2]-g[...,0]>t[0])&(g[...,2]>t[1]); return k&~ground(f) if t[0]<40 else k      # 赤と青の差、明るさ
 def face_mask(f,t,cy,s):  # 顔の肌のかたまり = 鼻の高さで、いちばん奥（s の側）にある、広い肌
-    k=skin(f,t).astype('uint8'); k=cv2.morphologyEx(k,cv2.MORPH_OPEN,np.ones((3,3),'uint8')); n,l,st,c=cv2.connectedComponentsWithStats(k); best=None
+    k=skin(f,t).astype('uint8'); k=cv2.morphologyEx(k,cv2.MORPH_OPEN,np.ones((3,3),'uint8')); n,l,st,c=cv2.connectedComponentsWithStats(k); best=None; big=max([st[i][4] for i in range(1,n) if (l[cy-12:cy+13]==i).any()] or [0])   # 髪のすき間に残った地を、顔と取り違えない
     for i in range(1,n):
-        if st[i][4]<900: continue
+        if st[i][4]<max(900,.25*big): continue
         x=np.flatnonzero((l[cy-12:cy+13]==i).any(0))
         if len(x) and (best is None or s*x[0 if s<0 else -1]>best[0]): best=(s*x[0 if s<0 else -1],i)
     return (l==best[1]) if best else np.zeros(k.shape,bool)

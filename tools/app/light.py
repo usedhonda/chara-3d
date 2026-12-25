@@ -57,11 +57,22 @@ def main(src, dst, maxt=150000, maxp=1024):
         s = maxp / max(im.shape[:2]); return im if s >= 1 else cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
     texof = lambda p: mats[p['mat']]['pbrMetallicRoughness'].get('baseColorTexture', mats[p['mat']].get('emissiveTexture', {})).get('index')
     def swap(o, t):
-        if isinstance(o, dict): return {k: ({**v, 'index': t} if k.endswith('Texture') and isinstance(v, dict) else swap(v, t)) for k, v in o.items()}
+        if isinstance(o, dict): return {k: ({**v, 'index': t} if k.endswith('Texture') and k not in GLOW and isinstance(v, dict) else swap(v, t)) for k, v in o.items()}
         return [swap(x, t) for x in o] if isinstance(o, list) else o
-    Q = []; nm = []
+    Q = []; nm = []; GLOW = ('matcapTexture', 'rimMultiplyTexture'); win, own = {}, {}
+    def glow(mt, t):
+        # 髪のふちの光の絵は、髪の絵とは別に持つ。強弱の絵は、髪の絵と同じ切り分け方で小さくする
+        x = mt.get('extensions', {}).get('VRMC_materials_mtoon', {})
+        for k in GLOW:
+            if k not in x: continue
+            i = g['textures'][x[k]['index']]['source']; w_ = win.get(t) if k == GLOW[1] else None; key = (i, t if w_ else -1)
+            if key not in own:
+                im = img[i]
+                if w_: wh, a, b = w_; f = lambda v: np.rint(v * .5).astype(int); z = cv2.resize(im, tuple(int(v) for v in f(wh)), interpolation=cv2.INTER_AREA); a, b = f(a), np.maximum(f(b), f(a) + 1); im = z[a[1]:b[1], a[0]:b[0]]
+                own[key] = len(new); new.append(im if w_ else fit(im))
+            x[k] = {**x[k], 'index': own[key]}
     def add(p, T, t, uv=None, k=0):
-        mt = copy.deepcopy(mats[p['mat']]); mt = swap(mt, t) if t is not None else mt
+        mt = copy.deepcopy(mats[p['mat']]); mt = swap(mt, t) if t is not None else mt; glow(mt, t)
         if k: mt['name'] += f'_{k + 1}'
         nm.append(mt); u, T = np.unique(T, return_inverse=True); a = {n: x[u] for n, x in p['a'].items()}
         if uv is not None: a['TEXCOORD_0'] = uv[u].astype('<f4')
@@ -69,16 +80,16 @@ def main(src, dst, maxt=150000, maxp=1024):
     for t in sorted({texof(p) for p in P} - {None}):
         im = img[g['textures'][t]['source']]; h, w = im.shape[:2]; U = [p for p in P if texof(p) == t]
         if max(h, w) <= maxp:
-            new.append(im); [add(p, p['T'], len(new) - 1) for p in U]; continue
+            new.append(im); t0 = len(new) - 1; [add(p, p['T'], t0) for p in U]; continue
         for s in (1, .85, .7, .6, .5, .42, .35, .3, .25, 0):
             if s == 0: break
             wh = np.array([round(w * s), round(h * s)]); B_ = [p['a']['TEXCOORD_0'][p['T']] * wh for p in U]
             lo = np.concatenate([np.floor(x.min(1)) for x in B_]).clip(0, wh) - 3; hi = np.concatenate([np.ceil(x.max(1)) for x in B_]).clip(0, wh) + 3
             r = tiles(lo.clip(0), np.minimum(hi, wh), maxp)
             if r: break
-        if s == 0: new.append(fit(im)); [add(p, p['T'], len(new) - 1) for p in U]; continue
+        if s == 0: new.append(fit(im)); t0 = len(new) - 1; [add(p, p['T'], t0) for p in U]; continue
         who, W = r; sm = cv2.resize(im, tuple(int(v) for v in wh), interpolation=cv2.INTER_AREA) if s < 1 else im; base = len(new); o = 0
-        for a, b in W: a, b = a.astype(int), b.astype(int); new.append(sm[a[1]:b[1], a[0]:b[0]])
+        for a, b in W: a, b = a.astype(int), b.astype(int); win[len(new)] = (wh, a, b); new.append(sm[a[1]:b[1], a[0]:b[0]])
         print(f'Texture {w}×{h} resized by {s}× and split into {len(W)} tiles')
         for p in U:
             q = who[o:o + len(p['T'])]; o += len(p['T'])

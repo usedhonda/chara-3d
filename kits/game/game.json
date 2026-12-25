@@ -1,0 +1,13 @@
+{
+  "attacks": [
+    { "id": "punch", "key": "J", "label": "Punch",     "ja": "パンチ",     "power": 1,   "moves": ["jab", "cross", "hook"] },
+    { "id": "kick",  "key": "K", "label": "Kick",      "ja": "キック",     "power": 1.8, "moves": ["kick_front", "kick_round_right", "kick_side"] },
+    { "id": "jump",  "key": "L", "label": "Jump kick", "ja": "飛びげり",   "power": 2.6, "moves": ["kick_jump"] },
+    { "id": "sweep", "key": "I", "label": "Sweep",     "ja": "足ばらい",   "power": 1.4, "moves": ["sweep"] },
+    { "id": "lunge", "key": "U", "label": "Step in",   "ja": "踏みこみ",   "power": 1.5, "moves": ["punch_step"] }
+  ],
+  "timing": {
+    "jab": [10, 11], "cross": [10, 17], "hook": [11, 20], "kick_front": [20, 34], "kick_round_right": [24, 38], "kick_side": [26, 40],
+    "kick_round_left": [24, 38], "kick_jump": [40, 46], "sweep": [13, 25], "kick_low": [12, 20], "punch_step": [20, 34]
+  }
+}

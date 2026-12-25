@@ -1,4 +1,4 @@
-# 9. Fighting motions
+# Fighting motions
 
 Retarget 35 fighting animations to the finished `chara.vrm` and deliver clips, a move table, and a standard animation format. A worker model can handle part A. A two-character fight in part B requires design by the lead model. The skill includes no two-character fight program.
 
@@ -47,7 +47,7 @@ This order worked in earlier two-character demos and a rhythm fighting game:
 4. **Start the receiver's reaction on the impact frame.** Choose a `hit_*` clip for the point of contact and use `blow` or `down` for a heavy strike. Give strong hits enough rotation and travel to sell the impact.
 5. **Transition through the stance.** Each clip starts and ends close to `stance`. Blend for 0.1–0.2 seconds. When the hips turn close to 180°, fix the direction of rotation at the hips only. Constraining the limbs as well can make joints rotate the wrong way.
 6. **Keep rhythm-game animation on the beat.** Use screen shake for impacts and reserve slow motion for one finishing hit. Hit stop can desynchronize the action and music.
-7. **Move the camera.** Mix close-ups, tracking, low angles, and orbits. Keep the contact point visible at impact and limit time spent on static side views.
+7. **Move the camera.** Mix close-ups, tracking, low angles, and orbits. Keep the contact point visible at impact and limit time spent on static side views. Impact comes from continuity, not from the number of cuts: cut just before an impact and hold that direction for about 0.4 s after it, and swing widely only between moves. Film dodges from the side; from behind they look like hits. Check on every frame that both heads are in the picture.
 
 ### Measure every frame
 
@@ -74,5 +74,15 @@ Use normal-speed viewing for the final quality decision. An earlier version pass
 | A foot clips through a stair | Foot travel timing assumes a flat floor | Allow more time according to step height and narrow the stance |
 | A flip or large move does not fit the space | The move ignored the dimensions of the set | Measure clearance to ceilings, railings, and walls before choosing it |
 | The moves look alike | They share the same direction and height | Mix high, low, spinning, and stepping moves |
+| Hands stay in fists on the floor during a cartwheel or handspring | The move keeps the fighting fist | Open the hands on the frames in which they carry the body, and check that the palms touch the floor |
+| The hips or face jump on the frame of a hit | The contact pose was solved on that frame only, or the reaction started there | Solve it in advance, approach it over the remaining frames, and start the reaction on the next frame. Count the travel per frame of both hips and head |
+| `getup` fails the check | A thigh flips over in one frame at 0.25 s. The tool fails any joint that turns more than 125° in one frame. This move is not repaired yet. | Leave it out, or cut from the lying pose to standing |
+| A joint spins very fast at a transition | Nothing limits its speed | Limit the rotation per frame of feet and arms after blending, relax the limit only at impact, then push limbs out of the body. In this order: limit first, push out second |
+| The spacing changes after the reach was tuned | Measuring the range and posing during the fight share one function | Measure on the unmodified pose. Solve the attacker after the receiver |
+| On stairs or slopes the hips jump, the character half kneels, or a foot finds a hidden step | The step ignored the height, the stance stayed wide, or the floor was sampled under a landing | Time each step by distance and height, narrow the stance on slopes, and use the topmost visible surface |
+| A fallen body floats above the floor or a step | The whole body was lifted to keep elbows and hands out of the floor | Rest back and hips on the surface first, then turn the arms along it |
+| A limb passes through a railing or wall | It was looked for by eye, or both characters were moved together into another obstacle | Measure the distance on every frame after every change of move, place, or set. Move one character at a time |
+| Cloth passes through a leg | Only arms and floor were measured | Look at every frame of the move with the largest leg movement, from the front and the side |
+| Hair flies sideways after a cut | The springs kept the old position | Reset the springs whenever a character is moved |
 
 Report in at most eight lines. Include the clip count, failed moves, visual issues, and the location of `moves.json`.

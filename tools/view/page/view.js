@@ -123,7 +123,7 @@ const lookup = (labels, name) => Object.keys(labels).find(key => labels[key] ===
   // すべてをはじめの状態にする（試験でも使う）
   function reset() {
     let seed = 1; rng = TEST ? () => (seed = (seed * 16807) % 2147483647) / 2147483647 : Math.random;
-    clear(); st = { T: 0, lap: 0, pose: 'stand', face: 'ふつう', mouth: null, talk: false, blink: true, follow: true, idle: true, act: true, spin: false, cine: true, loop: false, paused: false, speed: 1, clip: null, ci: null, time: 0, blend: null, off: { x: 0, z: 0 }, w: {}, nb: 1.8, bt: -1, view: null };
+    clear(); st = { T: 0, lap: 0, pose: 'stand', face: 'ふつう', mouth: null, talk: false, blink: true, follow: false, idle: true, act: true, spin: false, cine: true, loop: false, paused: false, speed: 1, clip: null, ci: null, time: 0, blend: null, off: { x: 0, z: 0 }, w: {}, nb: 1.8, bt: -1, view: null };
     seek.max = CLIPS[0] ? CLIPS[0].frames - 1 : 0; cur = null; for (const x of em?.expressions || []) x.weight = 0;
     for (const id of ['#talk', '#blink', '#follow', '#idle', '#spin', '#cine', '#act', '#loop', '#pause']) marks[id]();
     marks['#face']('ふつう'); marks['#mouth'](null); marks['#pose']('stand'); marks['#motion'](-1); marks['#speed']('ふつう'); showFrame();

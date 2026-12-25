@@ -1,6 +1,6 @@
 """正面の絵から、目・まつ毛・iris・まゆ・口・あごの線を読む。使い方: trace.py 作業フォルダー
 要る物: art.png、head.json（marks に browL か browR = まゆの真ん中の線の5点、内がわ→外がわ、art.png の画素）
-できる物: curves.json と、線を絵に重ねた trace.jpg（緑=目のふち、桃=まつ毛の上、青=iris、橙=まゆ、赤=口、水色=あご）"""
+できる物: curves.json と、線を絵に重ねた trace.jpg（緑=目のふち、桃=まつ毛の上、青=iris、橙=まゆ、赤=口、水色=あごとほお）"""
 import sys; from common import *
 
 def eye(A, M, e, other=None):
@@ -19,8 +19,17 @@ def eye(A, M, e, other=None):
     ry = max(rx * 1.03, min(rx * 1.35, rx * 1.1)); cy = y1 + .5 - ry
     iris = np.hypot((xx - cx) / rx, (yy - cy) / ry) < 1
     m = (white | (iris & (yy > cy - .2 * ry))) & box; m = cv2.morphologyEx(m.astype('uint8'), cv2.MORPH_CLOSE, el(5)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, el(3)); n, l, st, _ = cv2.connectedComponentsWithStats(m); m = l == l[int(cy), int(cx)]
+    # 白目の上がわには、まつ毛の影が落ちて肌に近い色になる絵がある。白目からつながる、肌ほど赤くない所まで広げ、上は暗い線（まつ毛）に当たるまで上がる
+    gu = wd / 125.; dk = L < 135; sh = (rb < srb * .84) & (L > 150) & box & (q > q[m].min()) & (yy < cy + .3 * ry); gr = m.copy()   # 目がしらより内がわへは広げない
+    for _ in range(int(14 * gu)): gr |= (cv2.dilate(gr.astype('uint8'), np.ones((3, 3), 'uint8')) > 0) & sh
+    m = cv2.morphologyEx((gr | m).astype('uint8'), cv2.MORPH_OPEN, el(3)) > 0; n, l, st, _ = cv2.connectedComponentsWithStats(m.astype('uint8')); m = l == l[int(cy), int(cx)]
     xs = np.flatnonzero(m.any(0)); up = np.array([np.flatnonzero(m[:, x])[0] for x in xs], float); lo = np.array([np.flatnonzero(m[:, x])[-1] + 1 for x in xs], float)
     # 上のふち: 白目の見える列だけを使い、irisの上は前後からなめらかにつなぐ
+    for i, x in enumerate(xs):
+        if abs(x - cx) > rx * 1.05:
+            y = int(up[i]); c = 0
+            while c < 12 * gu and not dk[y - 1, x]: y -= 1; c += 1
+            if dk[y - 1, x]: up[i] = y
     ok = np.abs(xs - cx) > rx * 1.02; u = (xs - xs[0]) / np.ptp(xs); co = np.polyfit(u[ok], up[ok], 4, w=np.ones(ok.sum())); fit = np.polyval(co, u); up2 = np.where(ok, up, fit); w = np.clip((np.abs(xs - cx) - rx) / 8, 0, 1); up2 = up * w + fit * (1 - w); up2 = smooth1(up2, 2.5); lo2 = smooth1(np.where(np.abs(np.gradient(lo)) > 6, np.nan_to_num(lo), lo), 3.)
     mid = (up2 + lo2) / 2; up2 = np.minimum(up2, lo2 - .6); P = np.r_[np.c_[xs - .5, up2], np.c_[xs - .5, lo2][::-1]]
     P = np.r_[P[:1], P]; ring = resample(P, 5.)
@@ -62,6 +71,20 @@ def jaw(A, M):
             k = m + sg * i; h_ = [m + sg * j for j in range(max(i - 14, 0), i)]; v = R[h_]; ok = np.isfinite(v); jj = np.arange(len(v))[ok]; pr = np.polyval(np.polyfit(jj, v[ok], 1), len(v)); c = np.array(o[k]); R[k] = c[np.abs(c - pr).argmin()] if len(c) and np.abs(c - pr).min() < .10 * pr else np.nan
     k = np.isfinite(R); R = np.interp(T, T[k], R[k]); R = smooth1(cv2.medianBlur(R.astype('float32')[None], 5)[0], 1.5); P = O + np.stack([np.sin(T), np.cos(T)], 1) * R[:, None]; return P.round(2).tolist()
 
+def cheek(A, M, J, u):
+    """ほおの線: あごの線の両はしから、目の高さまで、1行ずつ上へなぞる。返す: {側: [[x, y], …]}（下から上）。
+    髪が線に重なる所では、その下で見えていた幅より内へは入れない（ほおは、あごから目の高さまで、せまくならない）"""
+    L = gb(A, .8) @ LUM; J = np.array(J); fx = (M['irisL'][0] + M['irisR'][0]) / 2; ye = (M['irisL'][1] + M['irisR'][1]) / 2; hi = float(np.median(L[int(ye + 90 * u):int(ye + 130 * u), int(fx - 150 * u):int(fx + 150 * u)])); o = {}
+    for e, sg in (('L', 1), ('R', -1)):
+        q = J[(J[:, 0] - fx) * sg > 60 * u]; q = q[np.argsort(-q[:, 1])]; y0 = float(q[-1, 1]); ys = np.arange(int(y0) - 2, int(ye + 8 * u), -1); H = [(v[1], (v[0] - fx) * sg) for v in q[-14:]]; got = np.full(len(ys), np.nan)
+        for i, y in enumerate(ys):
+            h = np.array(H[-26:]); c = np.polyfit(h[:, 0], h[:, 1], 1); pr = float(np.polyval(c, y)); pr = min(pr, H[-1][1] + 1.2); x = np.arange(int(max(pr - 13 * u, 120 * u)), int(pr + 13 * u)); v = L[y, np.clip((fx + sg * x).round().astype(int), 0, L.shape[1] - 1)]; n_ = L[y, np.clip((fx + sg * (x[:, None] - np.arange(int(5 * u), int(10 * u))[None])).round().astype(int), 0, L.shape[1] - 1)].mean(1); k = np.flatnonzero((v[1:-1] <= v[:-2]) & (v[1:-1] < v[2:]) & (v[1:-1] < hi - 26) & (n_[1:-1] > hi - 42)) + 1   # 線 = 肌より暗い谷で、すぐ内がわは肌
+            if len(k): j = k[np.argmin(np.abs(x[k] - pr) + .12 * v[k])]; got[i] = x[j]; H.append((y, .5 * x[j] + .5 * pr))
+            else: H.append((y, max(pr, H[-1][1])))
+            if i > 40 and np.isfinite(got[i - 40:i + 1]).sum() < 6: break
+        w = np.array([v[1] for v in H[-(i + 1):]]); g = np.isfinite(got[:i + 1]); w = np.where(g, got[:i + 1], w) if g.any() else w; last = np.flatnonzero(g)[-1] if g.any() else 0; w = cv2.medianBlur(np.maximum.accumulate(cv2.medianBlur(w[None].astype('float32'), 5)[0])[None], 5)[0]; sl = max((w[last] - w[max(last - 30, 0)]) / max(min(last, 30), 1), 0); r_ = np.arange(1, len(ys) - last); w = np.r_[w[:last + 1], w[last] + sl * 22 * u * (1 - np.exp(-r_ / (22 * u)))]; w = smooth1(w, 6.); o[e] = np.c_[fx + sg * w, ys][::3].round(2).tolist(); print('cheek', e, 'followed up to y =', int(ys[last]), 'of', int(ys[-1]))
+    return o
+
 def brow(A, M):
     side = 'L' if 'browL' in M else 'R'; P = np.array(M['brow' + side], float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.linspace(0, t[-1], 60); from scipy.interpolate import PchipInterpolator as PC; c = np.stack([PC(t, P[:, i])(u) for i in (0, 1)], 1); d = np.gradient(c, axis=0); d /= np.hypot(*d.T)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]; n *= np.sign(n[:, 1:]); L = gb(A, .7) @ LUM; r = np.arange(-24, 24.1, .5); q = c[:, None] + n[:, None] * r[None, :, None]; v = cv2.remap(L.astype('float32'), q[..., 0].astype('float32'), q[..., 1].astype('float32'), cv2.INTER_LINEAR); lev = 150.
     a, b = [], []
@@ -78,9 +101,9 @@ def brow(A, M):
     L_, R_ = (S, F) if side == 'L' else (F, S); return dict(L=L_.round(2).tolist(), R=R_.round(2).tolist(), seen=side, good=[float(ex[good].min()), float(ex[good].max())])
 
 def main(W):
-    h = load(W); A = cv2.imread(W + '/art.png'); M = h['marks']; E1 = {e: eye(A, M, e) for e in 'LR'}; c = dict(eye={e: eye(A, M, e, E1['R' if e == 'L' else 'L']) for e in 'LR'}, lip=lip(A, M), jaw=jaw(A, M), brow=brow(A, M), fx=(M['irisL'][0] + M['irisR'][0]) / 2, unit=abs(M['irisL'][0] - M['irisR'][0]) / 289.)
+    h = load(W); A = cv2.imread(W + '/art.png'); M = h['marks']; E1 = {e: eye(A, M, e) for e in 'LR'}; J_ = jaw(A, M); un = abs(M['irisL'][0] - M['irisR'][0]) / 289.; c = dict(eye={e: eye(A, M, e, E1['R' if e == 'L' else 'L']) for e in 'LR'}, lip=lip(A, M), jaw=J_, cheek=cheek(A, M, J_, un), brow=brow(A, M), fx=(M['irisL'][0] + M['irisR'][0]) / 2, unit=un)
     json.dump(c, open(W + '/curves.json', 'w')); K = 3; I = cv2.resize(A, None, fx=K, fy=K, interpolation=cv2.INTER_CUBIC); ln = lambda P, col, cl=False, t=2: cv2.polylines(I, [np.rint((np.asarray(P, float) + .5) * K * 8).astype(int)], cl, col, t, cv2.LINE_AA, 3)
     for e in 'LR': q = c['eye'][e]; ln(q['ring'], (0, 170, 0), True); ln(np.array(q['lashtop']).T, (200, 60, 255)); x, y, rx, ry = q['iris']; t = np.linspace(0, 2 * np.pi, 90); ln(np.c_[x + rx * np.cos(t), y + ry * np.sin(t)], (255, 90, 0), True); ln(c['brow'][e], (0, 140, 255), True)
-    ln(np.c_[c['lip']['x'], c['lip']['y']], (0, 0, 255)); ln(c['jaw'], (220, 200, 0)); u = c['unit']; x0, x1 = int(M['eyeOutR'][0] - 70 * u), int(M['eyeOutL'][0] + 70 * u); y0, y1 = int(M['irisL'][1] - 150 * u), int(M['chin_y'] + 40 * u); J = I[y0 * K:y1 * K, x0 * K:x1 * K]; cv2.imwrite(W + '/trace.jpg', cv2.resize(J, None, fx=1.5 / K * 1.3, fy=1.5 / K * 1.3, interpolation=cv2.INTER_AREA), [1, 92])
+    ln(np.c_[c['lip']['x'], c['lip']['y']], (0, 0, 255)); ln(c['jaw'], (220, 200, 0)); [ln(c['cheek'][e], (220, 200, 0)) for e in 'LR']; u = c['unit']; x0, x1 = int(M['eyeOutR'][0] - 70 * u), int(M['eyeOutL'][0] + 70 * u); y0, y1 = int(M['irisL'][1] - 150 * u), int(M['chin_y'] + 40 * u); J = I[y0 * K:y1 * K, x0 * K:x1 * K]; cv2.imwrite(W + '/trace.jpg', cv2.resize(J, None, fx=1.5 / K * 1.3, fy=1.5 / K * 1.3, interpolation=cv2.INTER_AREA), [1, 92])
     print('iris', {e: [round(v, 1) for v in c['eye'][e]['iris']] for e in 'LR'}, 'detected brow span', c['brow']['seen'], c['brow']['good'])
 if __name__ == '__main__': main(sys.argv[1])

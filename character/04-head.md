@@ -1,0 +1,138 @@
+# 4. Build the head, eyes, mouth, hair, and expressions
+
+Apply the selected front illustration to the geometry and build `head.pkl` with blinking, mouth movement, and smiling.
+
+Inputs are `$W/in/face.png` and the successful pair from stage 3: `marks2.json` and `out2`, or `marks.json` and `out`. Write only to `$W/head`.
+
+1. Run `$PY $S/tools/head/prep.py $W/in/face.png $W/face/marks2.json $W/face/out2 $W/head`. Use `marks.json` and `out` if the first reconstruction passed. Image agreement must be at least 0.97. If it fails, the first video frame does not match the selected image. Return to stage 2.
+2. Trace the eyebrow that is most visible through the bangs on the 1440×1440 `$W/head/art.png`.
+
+   ```sh
+   $PY -I $S/tools/face/zoom.py $W/head/art.png LEFT TOP WIDTH HEIGHT $W/head/brow.png
+   ```
+
+   A width near 200 works well. The scale displays pixels in `art.png`.
+   - Read five points along the center of the brow from the inner end nearest the nose to the outer end.
+   - Add them under `marks` in `$W/head/head.json`. Use `"browL": [[x,y],…]` for the character's left eyebrow, on the right of the image, or `"browR"` for the other. Leave all other values intact.
+   - If part of the opposite brow is visible, read two points along its visible center, closest to the nose first, under the opposite key (for example, `"browR": [[x,y],[x,y]]`). The tool uses these to align the brow height.
+   - If bangs cover both brows, choose the one with the longer visible segment and extend the hidden portion smoothly to make five points.
+3. Run `PY=$PY bash $S/tools/head/run.sh $W/head` (about two minutes). Confirm that it finishes and creates `head.pkl`.
+4. Open `$W/head/trace.jpg` and check that the traces follow the lines in the source image. Green marks the eye rim, pink the upper lash line, blue the iris, orange the brow, red the mouth, and cyan the chin.
+   - If orange misses the more visible brow, reread step 2. A few pixels of horizontal offset on the hidden brow are acceptable because the tool mirrors it.
+   - If green, pink, or blue miss, reread `iris`, `eyeIn`, and `eyeOut` under `marks` in `head.json` using `art.png`. These are in pixels at twice the stage 3 scale. Repeat step 3. If the same trace misses twice, consult `help/symptoms-head.md` for a cause other than landmark placement. Stop if it has no matching guidance.
+   - If cyan falls onto the neck, reread `chin_y`.
+   Then open `$W/head/jaw.jpg`. It shows eight video frames with the inner jawline traced in red and the solved 3D line in green. Both must lie on the drawn line from the chin to where it goes under the hair. If either leaves it, use `help/symptoms-head.md`.
+   Then open `$W/head/far.jpg` (required). It shows the far side of the face, from cheek to chin, in ten video frames: ±20° to ±60°. Red is the edge read from the video. Green is the edge of the 3D face. `jaw.jpg` only covers the near side, so a good `jaw.jpg` says nothing about this edge. Green must lie on the drawn line without waves or corners. Near the nose at ±60°, and in the last few pixels at the chin tip, red may jump to another line; judge green against the drawing there.
+5. Open `$W/head/paint.jpg`. The middle of the three panels shows the bare face with the hair and lashes removed. Check for black hair lines or black specks under the brows. A pale pink eyelid crease and tiny dots on the lower lid are acceptable. If a black speck remains below a brow, move the nearest endpoint of the five-point trace farther outward to include the whole brow tip. If another line remains, reread the closest landmark (`browL`/`browR` for brows and `eyeIn`/`eyeOut` for eyes) and repeat step 3. If one correction does not remove it, stop and attach the image.
+   **Also inspect the hair.** Open `$W/head/hair.jpg`. The top panel must show unbroken hair around the whole head: no holes in the highlights or crown, no thin diagonal cuts across the back, and two straight side locks. A hole that survives a rebuild is a tool problem. Stop and attach the image. If the character wears a dark collar, jacket, or necklace, it can join the hair and extend it downwards. Then add `"hull": {"tip": HAIR_TIP_Y}` to `head.json` and repeat step 3. Use the y coordinate of the lowest hair tip in `face.png`.
+6. **Outline gate (required). Leave the face, colors, and expressions alone until this passes.** A face cannot look right inside a broken outline.
+
+   ```sh
+   $PY $S/tools/head/outline.py $W/head $W/head/outline.jpg
+   ```
+
+   Then make the nose sheet:
+
+   ```sh
+   $PY $S/tools/head/look.py $W/head $W/head/nose.jpg nose
+   ```
+
+   `nose.jpg` follows the nose tip and enlarges it four times at 20 directions from 0° to ±90°. In each pair the video is on top and the 3D below. Do not crop the nose by hand: a crop that misses the tip hides exactly the faults this sheet is for.
+
+   And the eye sheet, which follows both eyes at 14 directions in the same way:
+
+   ```sh
+   $PY $S/tools/head/look.py $W/head $W/head/eyes.jpg eyes
+   ```
+
+   Before you open `outline.jpg`, look at `trace.jpg` once more: the cheek line must stay on the drawn line all the way up to eye height.
+
+   The tool overlays the head on the turntable in all 36 directions, every 10°. Red is extra 3D, blue is missing 3D. `outline_zoom.jpg` enlarges eight three-quarter views, with the video above and the 3D below. Open both at full size. Look at the whole head in all 36 directions first, including steps in the outer hair, and only then at the close-ups. Always enlarge the front (0° and ±15°) as well, because it is not among the close-ups. In every direction, follow each line with your eye from one end to the other, then answer every question:
+
+   | Question (all answers must be yes, in all 36 directions) |
+   |---|
+   | Does the cheek-to-jaw line run as one smooth curve on both the near and far side, without a bulge, dent, or corner the video lacks? |
+   | Does the jawline reach the ear or disappear under the hair, instead of stopping on the cheek or hooking at the throat? |
+   | Does the jawline inside the face, from the chin to where it goes under the hair, follow the same path as in the video at 25°, 35°, 45°, and 55° on both sides? The silhouette does not show this line. |
+   | Do the eyes, nose, and mouth sit at the same place as in the video at three-quarter angles, with lines of the same weight and color? |
+   | Does the line beside the nose start at the same height as in the video at 45°? And does the line from the eye down to the nose tip run unbroken at 57°, 60°, 65°, 70°, 80°, and 90° on both sides? Answer from `nose.jpg` (below), not from `outline.jpg`; at normal size a missing piece of this line looks like bright skin. |
+   | In `nose.jpg`, is the line beside the nose one single line in every column, without a second line, a row of dots, or a short thick bar under the nose tip? |
+   | In `eyes.jpg`, does she look in the same direction as in the video in every column? Compare the white on the nose side of the iris with the white on the ear side. At 75° and 90° the iris sits near the front edge of the eye, with most of the white behind it. |
+   | In `eyes.jpg`, is the far eye visible at 45° and 60° on both sides wherever the video shows it, instead of sinking behind the hair? |
+   | Is the underside of the fringe, seen at ±75° and ±90°, made of tapering strands, without a dark plate that ends in a straight horizontal cut? |
+   | Is there exactly one eyebrow on each side at 35°–60° and 300°–325°, without a second brow painted on the fringe? |
+   | Does the outline run unbroken from the fringe over the forehead to the nose at 70°–90° and 270°–290°, without a line floating on the forehead? |
+   | In `eyes.jpg`, do the upper lashes touch the eye without a pale line between them? |
+   | Is the outside of the hair a smooth curve, without steps or flat facets? |
+   | Does the hair keep the full roundness of the video at the height of the highlight band, instead of narrowing into a bell shape? |
+   | Does the hair get lighter toward its outer edge as in the video, on both sides and behind, so that the head looks round instead of flat black? |
+   | Do strands taper to clean points as in the video, without stair-stepped edges, blunt cuts, or loose specks? |
+   | Is the area between the front locks, ear, and back hair filled with hair or skin as in the video, without a black cavity? |
+   | Is the ear where the video shows it, with the same visible area? |
+
+   The printed numbers only tell you where to look first. They have ranked a good head below a rejected one, so never report them as a pass. Write down each no with its angle and location. Correct them, rebuild, and inspect **all 36 directions again**, because fixing one side often breaks another. Some answers can be corrected with values in `head.json`:
+
+   | Value | What it changes |
+   |---|---|
+   | `ear_part` (`cut`, `tip`, `root`, `lean`, `notch`) | How the front lock separates from the ear |
+   | `jaw_line`, `{"L": [[x, y, z], …], "R": …, "tip": [x, y, z]}` | The jawline inside the face. `jaw.py` traces it by itself; write it by hand only when `jaw.jpg` shows a wrong line. Copy `jawline` from `curves.json` and correct the wrong points. `false` turns the trace off |
+   | `jaw_keep`, a number (default 40) | How firmly the near jawline keeps the path from `jaw.py` while `far.py` fits the far edge. Raise it if the near jawline bends into an S at 40°–50°; lower it if the far edge misses the drawing at the chin tip |
+   | `nose_top`, a height | Where the line beside the nose starts at an angle. Leave it out when the drawn line runs up beside the eye. Set it when the drawing has only a short line near the nose tip: find that start in the frame nearest 45° on the `ruler.py` sheet and multiply its height by `scale` from `head.json`. The profile line from the forehead to the nose stays complete either way |
+   | `depth` (normally absent) | The depth of the eyes and brows. `depth.py` reads it from the video by itself and writes `depth.json`. If the eyes look wrong, open `depth.jpg` first: green points were followed, red points were lost. `false` turns the reading off |
+   | `nose_shade`, 0 to 1 (default 1) | How much of the shading painted beside the nose stays. See the symptom table before changing it; rerun from `paint.py` |
+   | `nose_card` (off by default; start at 72), with `nose_shade` 0 | Puts the color painted beside the nose on thin tilted strips instead of the skin, so it shows near the front and disappears when the head turns the other way. The number is the tilt in degrees; a smaller one keeps the color visible longer. Rerun from `paint.py` |
+   | `nose_line` (default 1) | Thickness factor for the line along the nose. Raise it (1.35 is a good first try) when the line on the `look.py nose` sheet is thinner than in the video. A value above 1 also raises the line beside the nose earlier on both sides |
+   | `nose_round` (default 1) | How far the nose tip is rounded. Lower it (.45) when the tip is blunter than in the video at 25°–90° |
+   | `jaw_corner`, `[[height, angle], …]` | Where the jaw turns towards the ear, used when no line could be traced. Read it with `$PY $S/tools/head/ruler.py $W/head $W/head/ruler.jpg` |
+   | `hair.rim` (default `true`) | The light at the outer edge of the hair, read from the turntable. `false` removes it, for drawings whose hair has no such light. To adjust it, write only the values to change: `gain` (pairs of [distance from the center of the matcap, factor]), `top` (factor on upward surfaces), `strand` (how much dark strands stay dark), `fill` (factor where the video gave no reading), `even` |
+   | `hair.rim.read` (off by default; start at 1.7) | Use when the turntable has a bright cream edge on the hair. Reads the brightness of that edge directly, including pixels as bright as the background, and lights only the outer silhouette, not the overlaps between locks. Set with it: `tint` (blue, green, red, linear light; start at [.4, .58, 1]), `span` (lowest and highest strand factor, [.22, 1.25]), `strand` 2, `fill` 1, `streak` ([height of the highlight band, half its height, reach upward, strength], for example [330, 30, 230, .75]), `warm` (.08; larger values turn the hair red-brown). When the light looks like a wide soft halo instead of a thin edge, add `edge` [.45, .95] (light below the first share of the peak is removed, full light above the second) with `read` 2.1, `tint` [.42, .57, 1], `core` [.54, .71, 1] (a paler color for the brightest part), and `span` [.6, 1.25]. If `core` is closer to white than that, the light turns gray-green. The build log must show `covered` well above 0; at 0 the strands have no variation |
+   | `hair.fringe` (off by default; start at 16) | Gives the bangs a thickness, in picture pixels, along the narrow gaps between locks. Use when thin slits of background show through the bangs at 270°–285° or 75°–90°. At the tips the thickness narrows to a wedge inside the lock. Compare 0°, 30° and 45° with the turntable: a blunt or doubled tip means the value is too large |
+   | `hair.rear_wall` (off by default; start at .8) | A hair-colored wall behind each ear, reaching toward the neck. Use when background shows between the ear, the neck, and the back hair as the head nods |
+   | `hair.see_brow` (off by default; start at .9) | Puts the brow that shines through the bangs in the picture back onto the hair. Check 30°–60° on both sides for a doubled brow, and lower it or remove it if there is one |
+   | `hair.line`, `hair.wisps`, `hair.wisp_color` (off by default) | A thin outline around the hair ({"w": 2.6, "color": [blue, green, red]}), and loose hairs outside it: a list of [angle, top height, bottom height, bulge, thickness]. Give the loose hairs nearly the hair color, because a brown one shows as a scratch when it crosses the hair |
+   | `hair.hairline_gap` (default 1.7 degrees), `hair.bangs` (default `true`) | Widest gap that is closed between a side lock and a single hair beside it; the lining behind the fringe |
+   | `hair.table` and `hair.table_y` | Replaces the measured hair width where the hair is too narrow or too wide. `"hair": {"table": {"40": [210, 214, 205], "90": [200, 208, 198]}, "table_y": [500, 700, 900]}`: each key is an angle (positive = the character's left), each list gives the distance from the head axis at the heights in `table_y`, and a larger number is wider. Start from the values printed as `side hair` and stored in `$W/head/sides.json`, and change them by a few units at a time |
+   | `hair.tip_side`, `hair.edge_min` | Shape of the side tips, and the smallest hair edge that is kept |
+   | `hull.firm` | `false` stops the tool from tightening the hair to the video silhouette |
+
+   Change one value at a time and rebuild. If a no comes from a tool and not a landmark or one of these values, stop and attach both images.
+   Then look from above and below. After stage 5 assembles the character, run `$PY $S/tools/view/holes.py $W/body/chara.vrm $W/body/config.json $W/body/holes.jpg head`. Is the crown covered with hair strands, without a flat disc or lines meeting at one point? Are the areas behind the ears, under the chin, and at the nape closed? Does the hair look thick from behind, not like paper?
+   Then tilt the head: `$PY $S/tools/body/shots.py $W/body $W/body/chara.vrm $W/body/nod.jpg nod`. Each row is one direction (0°, 30°, 315°), with the head down 12°, 25°, and 45°, then up 15°. An upright turn never shows these defects. Does the jawline stay one unbroken line beside the chin? Does the crown show hair flowing from the parting, without a pale fan, a pale scrap, or a flat disc? Do the dark strokes around the parting taper to points instead of ending in square bars? Do the hair ends stay outside the collar and shoulders?
+   If you changed any hair width, enlarge the area beside both ears at 20–60° and 300–340° again. The gap between the front lock, ear, and back hair must not open or turn gray.
+   If the outline misses the video at θ while the opposite frame (θ+180) misses on the other side, the video contradicts itself there. Keep the shape between the two, write the angle down as a limit of the video, and go on. Make sure of this before you blame the video: a failing three-quarter check was once dismissed as distortion, and the face was simply flat.
+7. **Expressions from drawings.** The built-in blink, smile, and vowels are generic shapes. For a wink, a singing mouth, or a pained face, have the expression drawn first with the selected face as the reference, let the user choose, then trace that drawing. Do not build a wink from a blink.
+
+   Put the chosen pictures into `$W/head/` and write `$W/head/expressions.json`. Coordinates are pixels of each picture. L is the character's left, on the right of the picture.
+
+   ```text
+   {"blinkRight": {"image": "wink.png",
+                   "lid":  {"R": [[x,y], …]},
+                   "brow": {"R": [[x,y],[x,y]]},
+                   "mouth": {"upper": [[x,y], …], "lower": [[x,y], …]}},
+    "aa": {"image": "a.png", "mouth": {"upper": […], "lower": […], "teeth": […], "tongue": […]}}}
+   ```
+
+   | Field | What to trace |
+   |---|---|
+   | `lid` | Center of the line of the closed eye, 7–11 points, without the lashes that stick out |
+   | `brow` | Two points on the center line of the brow: inner end, outer end |
+   | `mouth.upper`, `mouth.lower` | Upper and lower edge of the opening, corner to corner, 7–11 points each. For a closed mouth, enter the same line twice |
+   | `teeth`, `tongue` | Lower edge of the teeth and upper edge of the tongue, if they are drawn |
+
+   Names: `blinkLeft`, `blinkRight` (winks), `aa`, `ih`, `ou`, `ee`, `oh`, `happy`, `joy`, `laugh`. Fields you leave out keep the built-in shape. Any other name, such as `pain`, creates a new expression. An entry with only `brow` moves nothing but the brows, which is what a worried or angry look needs when it is combined with speech.
+
+   ```sh
+   $PY $S/tools/head/express.py $W/head
+   $PY $S/tools/head/build.py $W/head
+   ```
+
+   The first command aligns each picture with the selected face, checks the traces, and writes `expressions.jpg`. Every colored line must lie on the drawn line. The second rebuilds the head. After stage 5, look at each expression at 0.3, 0.5, 0.7, 0.85, and 1.0, from 0°, 30°, and 45° on both sides. A half-closed eye must keep one clean lid line.
+
+   Give blinking, smiling, winking, and pain separate shapes, and keep them understated: between exaggerated and sleepy.
+8. Judge the final appearance on the assembled character in stage 5, using the `nose`, `face`, and `head36` views from `shots.py`. Gaps seen in `look.py` are artifacts of its simplified local renderer and require no correction.
+
+**When this stage is done, the coordinator runs rungs 0–6 of [Make it look like the character](../help/likeness.md).**
+
+Limit retries to three, then stop and attach `trace.jpg` and the landmark coordinates if the traces still do not align. Leave tool constants intact.
+
+Report in at most eight lines: pass or fail, the agreement score, the five brow points, the result of inspecting `trace.jpg`, the eighteen outline answers with the angle of every no, and the number of retries. Attach `outline.jpg`, `outline_zoom.jpg`, `nose.jpg`, and `eyes.jpg`.

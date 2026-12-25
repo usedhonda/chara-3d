@@ -1,25 +1,44 @@
 """体と頭を1つの VRM にする。使い方: build.py body.json 頭の部品.pkl 出力.vrm [app.json]"""
 import os, sys, json, pickle, time; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, HERE + '/../head', HERE + '/../lib']
-import numpy as np, cv2, shape as SH, rig as R, weights as WT, bake as BK, out
+import numpy as np, cv2, shape as SH, rig as R, weights as WT, bake as BK, jacket as JK, out
 SM = SH.ss
-def shell(g, w):
+def shell(g, w, q=None):
     """外の線。ほかの部品に差しこむ端の列では、線を面の内側へしまう"""
-    if g.kind == 'collar': N = SH.normals(g); s = 1 if ((g.V - [0, 0, 6]) * [1, 0, 1] * N).sum() > 0 else -1; return g.V + N * w * s, g.T[:, ::-1] if s > 0 else g.T   # えりは輪が開いているので、外向きを首の軸から決める
+    if g.kind in ('collar', 'jcollar'): N = SH.normals(g); s = 1 if ((g.V - [0, 0, 6]) * [1, 0, 1] * N).sum() > 0 else -1; return g.V + N * w * s, g.T[:, ::-1] if s > 0 else g.T   # えりは輪が開いているので、外向きを首の軸から決める
     n, m = g.P.shape[:2]; k = {'forearm': (6, 0), 'finger': (3, 0), 'sleeve': (2, 3), 'ankle': (3, 3), 'torso': (3, 0)}.get(g.kind, (0, 0)); r = np.arange(n); f = np.minimum(SM((r - k[0] * .5) / max(k[0] * .5, .1)) if k[0] else 1., SM((n - 1 - r - k[1] * .5) / max(k[1] * .5, .1)) if k[1] else 1.) * np.ones(n); w = np.repeat(w * f - 1.2 * (1 - f), m)[:, None]
     if g.kind == 'forearm':   # 親指の付け根が重なる所は、手のひらのふちの線を細くする（絵では、ここに線がない）
         C = g.P.mean(1); d = np.r_[0, np.linalg.norm(np.diff(C, axis=0), axis=1).cumsum()]; a = (d / d[-1] - g.fa) / (1 - g.fa) * .53; e = SM(((C[:, None, 2] - g.P[..., 2]) / np.ptp(g.P[..., 2], 1)[:, None] * 2 - .35) / .4) * (SM((a - .04) / .08) * (1 - SM((a - .28) / .08)))[:, None]; w = w * (1 - .7 * e.ravel()[:, None])
+    if g.kind == 'sleeve' and q and 'cap' in q:   # 縫い目より内がわでは外の線を出さない。描いた縫い目と二重になる。上を向いた所だけは肩の外の線になるので、細くして残す
+        S = SM((3 - SH.seam(q, g.V[:, 0], g.V[:, 1])) / 3) * (1 - SM((g.V[:, 1] - q['joints']['UpperArm'][1] - 10) / 30)); K = SM((-SH.normals(g)[:, 1] - np.interp(np.abs(g.V[:, 0]), [114, 125], [.6, .32])) / .2) * SM((np.abs(g.V[:, 0]) - 113) / 4); w = w * (1 - .45 * S * K)[:, None]; w = w - (w + 1.5) * (S * (1 - K))[:, None]
+    if getattr(g, 'hide', None) is not None: w = w - (w + 1.5) * g.hide[:, None]
     V = g.V + SH.normals(g) * w; return V, g.T[:, ::-1]
 def join(L):
     n = 0; o = dict(V=[], T=[], J=[], W=[], UV=[])
     for a in L: o['V'].append(a['V']); o['T'].append(a['T'] + n); o['J'].append(a['J']); o['W'].append(a['W']); o['UV'].append(a.get('UV', np.zeros((len(a['V']), 2)))); n += len(a['V'])
     return {k: np.concatenate(v) for k, v in o.items()}
-def body(q, base):
-    r = R.Rig(q); gs = SH.build(q); w = WT.W(q, r); v = BK.Views(q, base); SC = dict(torso=4., collar=4., bow=3., bow_back=1.5, finger=3., shoe=2.4, sole=1.5, ankle=1., leg=1.7, skirt=2.2, waistband=2.4, sleeve=2.2, cuff=2.2, forearm=2.6); ims, al = [], []
-    zone = np.zeros((1700, 4096), 'uint8'); co = next(p for p in gs if p.kind == 'collar'); f = SH.normals(co)[:, 2] < .3
+def body(q, base, H=None):
+    r = R.Rig(q); gs = SH.build(q); w = WT.W(q, r); v = BK.Views(q, base); SC = dict(torso=4., collar=4., jcollar=4., bow=3., bow_back=1.5, finger=3., shoe=2.4, sole=1.5, ankle=1., leg=1.7, skirt=2.2, waistband=2.4, sleeve=2.2, cuff=2.2, forearm=2.6) | (dict(ankle=2.4, sole=2.4) if q.get('outfit') == 'jacket' else {}); ims, al = [], []
+    jk = q.get('outfit') == 'jacket'; zone = np.zeros((1700, 4096), 'uint8'); co = next(p for p in gs if p.kind == 'collar'); f = SH.normals(co)[:, 2] < .3
     for t in co.T:
         if f[t].all(): cv2.fillConvexPoly(zone, np.rint((co.V[t][:, :2] + [q['cx'], 0]) * 4).astype(int), 1)
     zone = cv2.dilate(zone, BK.el(17))   # 正面から見てえりに隠れる所。胴には、絵のえりを二重に描かない
-    for g in gs: i, a = BK.bake(g, v, q, SC.get(g.kind, 2.), zone); ims.append(np.dstack([i, np.full(i.shape[:2], 255.) if a is None else a]))
+    if jk and 'front' in q['jcollar']:   # 上着のえりの下と、そのすぐ外。胴に絵のえりのふちが残ると、ななめで線が二重に見える。折り返しとの境の近くは残す
+        zone[:] = 0; co = next(p for p in gs if p.kind == 'jcollar')
+        for t in co.T:
+            if co.V[t][:, 2].min() > -30: cv2.fillConvexPoly(zone, np.rint((co.V[t][:, :2] + [q['cx'], 0]) * 4).astype(int), 1)
+        zone = cv2.dilate(zone, BK.el(15))
+    st = None
+    if q.get('project') and not jk:   # 見えている面へ、その向きの絵をそのまま写す（project.py）
+        import project as PJ; h = q['head']; p_ = np.array(q['bow']['front'], float) - [q['cx'], 0] if 'bow' in q else None
+        for g in gs:
+            if g.name in ('bow', 'bow_back'): g.outline = p_
+        st = PJ.Stage(gs, q, v, base, [(np.asarray(p['V'], float) * h['K'] + [h['x'], h['y'], h.get('z', 0.)], np.asarray(p['T'])) for p in H['parts'] if p['name'].startswith('hair') or p['name'] in ('face', 'skin', 'head')] if H else [])
+    for g in gs:
+        if st and g.kind in PJ.KINDS: i, a = st.bake(g)[0], None
+        elif st and hasattr(g, 'outline'): i, a = st.card(g)
+        else: i, a = BK.bake(g, v, q, SC.get(g.kind, 2.), None if jk and 'front' not in q['jcollar'] else zone)
+        ims.append(np.dstack([i, np.full(i.shape[:2], 255.) if a is None else a]))
+    if 'cap' in q: BK.armband(gs, ims, q)
     ks = [[i for i, g in enumerate(gs) if bool(g.two) == b] for b in (False, True)]; at, Rc = [None, None], [None] * len(gs)   # 透けない部品と、板の部品で、絵を分けて詰める
     for b, K in enumerate(ks):
         at[b], rc = BK.pack([ims[i] for i in K])
@@ -27,7 +46,7 @@ def body(q, base):
     solid, card, S = [], [], {'line': [], 'line_dark': []}
     for g, rc in zip(gs, Rc):
         g.J, g.W = WT.top4(w.of(g, gs)); s, u, t = BK.uv(g, rc, at[int(bool(g.two))].shape); a = dict(V=g.V[s], T=t, J=g.J[s], W=g.W[s], UV=u); (card if g.two else solid).append(a)
-        if g.kind not in ('bow', 'bow_back', 'skirt', 'ankle'): V, T = shell(g, {'finger': .8, 'collar': .9}.get(g.kind, 1.25)); k = g.kind in ('leg', 'shoe', 'sole', 'waistband'); S['line_dark' if k else 'line'].append(dict(V=V, T=T, J=g.J, W=g.W))
+        if g.kind not in ('bow', 'bow_back', 'ankle') and (st or g.kind != 'skirt'): V, T = shell(g, ({'finger': .8, 'collar': .9} | q.get('line_w', {})).get(g.kind, q.get('line_w', {}).get('all', 1.25)), q); T = T[~((JK.inside(q, g.V[:, 0], g.V[:, 1], 6) > 0) & (g.V[:, 2] < 0))[T].any(1)] if jk and g.kind == 'torso' else T; k = g.kind in ('leg', 'shoe', 'sole', 'waistband', 'skirt'); S['line_dark' if k else 'line'].append(dict(V=V, T=T, J=g.J, W=g.W))
     P = [dict(name='body_main', tex=at[0][..., :3].copy(), **join(solid)), dict(name='body_cloth', tex=at[1], two=True, cut=True, **join(card))]
     for k, L in S.items(): a = join(L); a.pop('UV'); P.append(dict(name=k + '_body', color=q['colors'][k], **a))
     return r, P, gs, w, at
@@ -74,4 +93,4 @@ def stand(r):
     """見る道具の立ち姿（絵と同じ姿勢）"""
     c = {b: [round(float(v), 3) for v in R.Rot.from_quat(q).as_euler('ZYX', degrees=True)[::-1]] for b, q in r.draw.items() if abs(q[3]) < 1 - 1e-9}; c['_hips'] = round(float(r.hips0[1] - r.TS['hips'][1]), 5); return c
 if __name__ == '__main__':
-    t = time.time(); f, hp, o = sys.argv[1:4]; q = json.load(open(f)); base = os.path.dirname(os.path.abspath(f)); app = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else {}; r, P, gs, w, at = body(q, base); Hh = pickle.load(open(hp, 'rb')); Q, ex, sp, col = head(q, r, w, Hh); P += Q; cv2.imwrite(os.path.splitext(o)[0] + '-atlas.jpg', np.vstack([x[..., :3] for x in at])); out.save(o, r, P, springs=sp, colliders=col, expressions=ex, meta=app.get('meta')); json.dump(dict(title=app.get('title', 'chara-3d'), S=r.S, GROUND=q['ground'], CX=q['cx'], BG='#fef8ec', outlineMeshes='^line_|_line$', stand=stand(r)), open(os.path.join(os.path.dirname(os.path.abspath(o)), 'config.json'), 'w'), ensure_ascii=False, indent=1); pickle.dump(dict(rig=r, parts=P), open(os.path.splitext(o)[0] + '.pkl', 'wb')); print('Exported', o, round(os.path.getsize(o) / 1e6, 1), 'MB', sum(len(p['V']) for p in P), 'points', len(r.nodes), 'bones', [x.shape for x in at], round(time.time() - t, 1), 's')
+    t = time.time(); f, hp, o = sys.argv[1:4]; q = json.load(open(f)); base = os.path.dirname(os.path.abspath(f)); app = json.load(open(sys.argv[4])) if len(sys.argv) > 4 else {}; Hh = pickle.load(open(hp, 'rb')); r, P, gs, w, at = body(q, base, Hh); Q, ex, sp, col = head(q, r, w, Hh); P += Q; cv2.imwrite(os.path.splitext(o)[0] + '-atlas.jpg', np.vstack([x[..., :3] for x in at])); out.save(o, r, P, springs=sp, colliders=col, expressions=ex, meta=app.get('meta')); json.dump(dict(title=app.get('title', 'chara-3d'), S=r.S, GROUND=q['ground'], CX=q['cx'], BG='#fef8ec', outlineMeshes='^line_|_line$', stand=stand(r)), open(os.path.join(os.path.dirname(os.path.abspath(o)), 'config.json'), 'w'), ensure_ascii=False, indent=1); pickle.dump(dict(rig=r, parts=P), open(os.path.splitext(o)[0] + '.pkl', 'wb')); print('Exported', o, round(os.path.getsize(o) / 1e6, 1), 'MB', sum(len(p['V']) for p in P), 'points', len(r.nodes), 'bones', [x.shape for x in at], round(time.time() - t, 1), 's')

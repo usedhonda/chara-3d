@@ -12,7 +12,7 @@
   "left": [{"grip": "tray.left"}],
   "right": [{"grip": "tray.right"}]
  },
- "face": {"happy": 0.6},
+ "face": {"happy": 0.5},
  "stride": 0.86,
  "soft": 0.006,
  "camera": {"mm": 35, "shots": [

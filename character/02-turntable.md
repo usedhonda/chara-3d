@@ -2,18 +2,18 @@
 
 Prepare two 12-second videos, each showing one full revolution. The **head video** (from `in/face.png`) provides depth for the face and hair. The **full-body video** (from `in/front.png`) provides side and back views of the body.
 
-Any suitable image-to-video service can work. In December 2026, both videos passed using the free plan of Meta's Muse and one front-facing illustration. Get the user's permission before sending their artwork to an external service and show them the service's model-training settings.
+Any suitable image-to-video service can work. In December 2026, both videos passed using the free plan of Meta's Muse and one front-facing illustration. Get the user's permission before sending their artwork to an external service and show them the service's model-training settings. If a setting is changed for the video, change it back afterwards and confirm on screen. Do not automate a login; use the official command-line tool or let the user sign in.
 
 Use the video for shape. The selected front-facing illustration supplies the facial lines and colors. Ask the video service for videos only. Independently generated side and back stills can change the body proportions.
 
 ## A. Head video
 
 1. Attach only `in/face.png`. Submit the head prompt below once, replacing the examples in braces with the character's own clothing and hair and removing the braces.
-2. Save the result as `$W/in/turn.mp4`. Use a square video at least 720 pixels across. Audio is unnecessary.
-3. Run `$PY $S/tools/lib/turn.py $W/in/turn.mp4 $W/turn @0=0 @3=90 @6=180 @9=270 @12=360`. For other durations, adjust the `@SECONDS=ANGLE` timestamps.
+2. Save the result as `$W/in/turn.mp4`. Use a square video at least 720 pixels across. Audio is unnecessary. A chat page can hold several videos, so confirm that the downloaded file is about 12 seconds long and starts from your illustration.
+3. Run `$PY $S/tools/lib/turn.py $W/in/turn.mp4 $W/turn @0=0 @12=360`. For another duration, change the 12. Pin only the start and the end; the tool reads the angles between them from the movement in the picture. **Never pin 90° at 3 seconds because the prompt asked for it.**
 4. If the final line reports a pass, open `$W/turn/turn.jpg` and check:
    - No eyes close in any frame.
-   - At 3 seconds the nose points left on screen, at 6 seconds the head faces straight back, and at 9 seconds the nose points right. For the opposite rotation, reverse the video in time with `ffmpeg -i input.mp4 -vf reverse -an output.mp4`.
+   - Around 3 seconds the nose points left on screen, around 6 seconds the head faces straight back, and around 9 seconds the nose points right. For the opposite rotation, reverse the video in time with `ffmpeg -i input.mp4 -vf reverse -an output.mp4`.
    - The first and last frames have the same shape, and the hair length stays constant.
 
 ## If validation fails
@@ -25,13 +25,15 @@ Use the video for shape. The selected front-facing illustration supplies the fac
 | Large landmark drift | Look for swaying hair. Verify “carved solid block” and “No wind” in the prompt, then regenerate. |
 | First frame differs from the artwork | The service did not receive the image as the first frame. Use its image-to-video mode. |
 
+If the outline in the video itself deforms or jumps, replace the video. No amount of work on the 3D fixes a broken reference.
+
 Leave minor color changes alone. Take colors from the selected illustration. Limit retries to three, then ask the user whether to try a different service.
 
 ## B. Full-body video
 
 1. Prepare the first frame: `$PY $S/tools/body/first.py $W/in/front.png $W/in/body-first.png`. This removes adjacent fragments and centers the original figure in a portrait 9:16 frame.
 2. Attach only `body-first.png` and submit the full-body prompt below once. Save the video as `$W/in/body.mp4`. 720×1280 is sufficient.
-3. Validate with `$PY $S/tools/lib/turn.py $W/in/body.mp4 $W/body-turn @0=0 @3=90 @6=180 @9=270 @12=360`. If it passes, inspect `$W/body-turn/turn.jpg`. In addition to the head-video checks, verify that the feet stay still, the arm angles stay constant, and the head remains the same size as in the first frame.
+3. Validate with `$PY $S/tools/lib/turn.py $W/in/body.mp4 $W/body-turn @0=0 @12=360`. If it passes, inspect `$W/body-turn/turn.jpg`. The picture labeled 90 must be a true profile and the one labeled 180 a true rear view. In our two videos the profile came at 3.9 and 2.6 seconds, not at 3; pinning `@3=90` shifted every angle by up to 30°, so the clothes were painted from the wrong frames and the 3D was compared with the wrong view. In addition to the head-video checks, verify that the feet stay still, the arm angles stay constant, and the head remains the same size as in the first frame. Stage 5 builds from the true profile and the true rear view, then checks the finished body against the whole turn. Keep `$W/body-turn/angles.npz`. If this check fails only for uneven speed or a blink, continue to step 4: when `prep.py` passes there, the video is good enough and needs no retry.
 4. Extract the side and back views. The tool selects a true profile with near and far feet overlapping and a true rear view.
 
    ```sh

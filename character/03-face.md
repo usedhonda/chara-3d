@@ -21,10 +21,12 @@ Run `export PY=…` before starting because the scripts read this environment va
 4. Fill in `$F/marks.json` using the schema below. Use an absolute path for `video`.
 
    ```text
-   {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[frame,x,y],[frame,x,y],[frame,x,y],[frame,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y,"skin_rb":40}
+   {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[frame,x,y],[frame,x,y],[frame,x,y],[frame,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y}
    ```
+   Leave out `skin_rb`. The setup script measures the cheeks and prints the threshold it chose.
 5. Run `$PY -I $T/setup.py $F/marks.json $F/config.json && bash $T/run.sh $F/config.json $F/out` (about a minute). Read the validation section and check that the final line reports a pass with no failing rows. The nose must project at least 85% of the reference in each view and 90–112% when averaged across left and right. The average deviation of the far cheek must be at most 3 pixels. In `$F/out/relief.jpg`, the top shows the video and the bottom shows the reconstruction. Green crosses mark the reference and red crosses mark the reconstructed features.
 6. **If it passes, skip to step 9. Leave the tilt and parameters as they are.**
+   **If a script stops before the validation section,** open `$F/out/read.jpg`. The blue dots must follow the far cheek. If they sit on hair or paper, the skin was not separated: set `"skin_rb"` in `marks.json` to the printed threshold minus 5, then once more minus 5. If both fail, stop and report the printed coverage line and `read.jpg`.
 7. If validation fails, correct head tilt first. This does not count as a retry in step 8. A symmetric reconstruction cannot align properly if the illustrated face is tilted even slightly.
 
    ```sh
@@ -38,6 +40,9 @@ Run `export PY=…` before starting because the scripts read this environment va
    - Leave the other values intact. Changing the nose width or stiffness to pass the checks can produce a blade-like nose or ridges around the mouth.
    - If three retries still fail, stop and report the measurements, `relief.jpg`, and the likely cause.
 9. Magnify `relief.jpg` and check for a straight horizontal ledge or a flat, slab-like nose. In the grayscale geometry for this art style, a narrow, pointed nose bridge is normal.
+
+10. **Flatness gate (required).** Shading and line art hide a flat face, so judge the gray geometry before adding any artwork. Send `relief.jpg` at full size to a reviewer that did not build it, preferably from another provider, and ask first: "The bottom row is a face without artwork. Does it look flat, from any angle?" Continue only on a clear no.
+   At 60°, also compare the far eye with the video. It should be a narrow sliver, never wider than in the video. A wide far eye is the plainest sign of a flat face.
 
 Keep the validation tools and thresholds intact. Pass the successful pair to the next stage: `marks.json` and `out`, or `marks2.json` and `out2`.
 

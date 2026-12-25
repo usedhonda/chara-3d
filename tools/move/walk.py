@@ -74,7 +74,7 @@ def run(vrm, bvh, q):
         Q[sd + 'UpperArm'], Q[sd + 'LowerArm'], inf = sk.arm(sd, Q['upperChest'], P, W, Qh); Q[sd + 'Hand'] = Qh; AC.fingers(sk, Q, sd, V); S.hands[sd] = dict(W=inf['W'], Q=Qh, V=V, held=[dict(o, t=(0, S.t[-1]), name=H[0]['grip'])] if H else [], arm=inf)
     X = dict(travel=[0, 0, round(float(adv), 5)], props={nm: dict(shape=S.defs[nm], pos=np.round(v[0], 5).tolist(), rot=np.round(v[1].as_quat(), 5).tolist(), fill=q['set'][nm].get('fill', .85)) for nm, v in S.P.items()}, face={a: [v] * n for a, v in q.get('face', {}).items()}, look=[[0, 0]] * n, holds={sd: [[e['name'], 0, float(S.t[-1])] for e in S.hands[sd]['held']] for sd in SG}); c = clip(sk, q['name'], q['label'], int(round(b.fps)), Q, hips, loop=True, contacts={sd: foot[sd]['stance'] for sd in SG}, **X)
     # 検査
-    P = sk.fk(Q, hips); say, bad = AC.touch(S); print('\n'.join(say))
+    P = sk.fk(Q, hips); say, bad = AC.touch(S); print('\n'.join(say)); [print('Warning:', w) for w in AC.smile(q.get('face', {}))]
     for sd, sg in SG.items():
         inf = S.hands[sd]['arm']; an = P[sd + 'Foot']; st = foot[sd]['stance']; un = np.array([0, 0, adv]); s0 = st[0]; pos = {p: an + Q[sd + 'Foot'].apply(sk.off(sd + 'Foot', sd + p)) for p in ('Heel', 'Ball')}; pos['Tip'] = pos['Ball'] + Q[sd + 'Toes'].apply(sk.off(sd + 'Ball', sd + 'Tip')); slip = [0.]
         for p in pos:

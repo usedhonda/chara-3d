@@ -25,22 +25,37 @@ The workflow runs without Blender or a paid 3D generation service.
 
 [Play Stairwell Battle](https://usedhonda.github.io/uchikaidan-battle/), a browser game using the characters and fighting motions that informed this skill.
 
-## Outputs
+## What you get
 
-| Output | Use |
+Claude first asks what the character is for, builds the character, then follows the matching guide.
+
+| Goal | Result |
 |---|---|
-| `chara.vrm` | Rigged VRM 1.0 character with body, finger, and eye bones, facial expressions, and vowel shapes |
-| `chara-app.vrm` | Lower-polygon version for apps and games |
-| `chara.html` | Browser viewer for rotating and inspecting the character |
-| Motions and videos | Brew coffee, carry a tray while walking, or script a new action |
-| 35 fighting motions | Strikes, kicks, blocks, hit reactions, falls, and get-ups, with hit timing, reach measurements, and VRM Animation (`.vrma`) export |
+| Game | `play.html`, an offline page where the player walks, guards, ducks, and attacks with a keyboard, mouse, or touch, plus `fighter.js` for your own web game |
+| Video | A filmed scene with props and a moving camera. Two sample scripts are included: brewing coffee and carrying a tray. |
+| Either, or not decided yet | `chara.vrm` (rigged VRM 1.0 with body, finger, and eye bones, expressions, and vowel shapes), `chara-app.vrm` (lower-polygon version), and `chara.html` (viewer) |
+
+The first build of a character usually does not look like the drawing. The skill treats that as the main work, not as an accident: [Make it look like the character](help/likeness.md) describes what was wrong with the first builds of four of our characters, what fixed them, and in which order to repair.
+
+35 fighting moves come with hit timing, reach measurements, and VRM Animation (`.vrma`) export.
+
+## How it is organized
+
+| Folder | Contents |
+|---|---|
+| [`SKILL.md`](SKILL.md) | The entry point: the question, the stages, and the ground rules |
+| [`character/`](character/) | From the illustration to the finished VRM |
+| [`goals/`](goals/) | What to do with the character: game, video, viewer and app |
+| [`kits/`](kits/) | Ready-made parts to build on. Currently the game page. |
+| [`motions/`](motions/) | Sample scripts, fighting moves, and [how to add your own motion](motions/README.md) |
+| [`help/`](help/) | [Making it look like the character](help/likeness.md), coordination and judging, troubleshooting tables, lessons, and extending the skill |
+| [`tools/`](tools/) | The programs the guides call |
 
 ## Supported workflows
 
 - The front-facing texture uses the pixels from the selected illustration.
-- The standard full-body workflow supports the hair and clothes listed above. For other styles, a higher-capability model can extend the tools using [the extension guide](guides/08-extend.md). You can build the head independently of the outfit.
-- Fighting motions cover one character. [The fighting guide](guides/09-fight.md) explains how to stage a two-character fight.
-- [The DJ guide](guides/10-dj.md) covers the method and measurements for animating DJ performance.
+- The standard full-body workflow supports the hair and clothes listed above, and there is a guide for a buttoned jacket. For other styles, a higher-capability model can extend the tools using [the extension guide](help/extend.md). You can build the head independently of the outfit.
+- Fighting motions cover one character. [The fighting guide](motions/fighting.md) explains how to stage a two-character fight.
 - The skill is intended for illustrated characters. Photographic portraits and standalone 3D backgrounds are outside its scope.
 
 ## Verification
@@ -53,7 +68,11 @@ The workflow runs without Blender or a paid 3D generation service.
 | Retargeted 35 fighting motions to four body shapes. Two body shapes each failed validation on two of the motions. | Playback in Unity or other game engines |
 | The official VRM Animation loader played the exported `.vrma` files consistently with the source motions. | Platforms other than macOS on Apple silicon |
 
-As of December 2026, one character has been verified through full-body assembly. A second character was verified through the face and hair stages.
+As of December 2026, two characters, one in an apron and one in a buttoned jacket, have been rebuilt with the current tools from their prepared drawings and videos through full-body assembly. Known gaps:
+
+- The apron character still fails the automatic outline check on the shoes and the upper chest.
+- The way turntable angles are read was corrected last. The angles were checked on both full-body videos, but the bodies have not been rebuilt with them yet.
+- The `getup` fighting move fails its check.
 
 ## License
 

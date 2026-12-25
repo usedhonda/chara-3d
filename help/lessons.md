@@ -1,18 +1,22 @@
 # Lessons learned
 
-Read once before coordinating a project. These lessons came from building three characters for one user. Every problem below was spotted by a person after the numeric checks had passed.
+Read once before coordinating a project. These lessons came from building four characters for one user. Every problem below was spotted by a person after the numeric checks had passed.
+
+**The largest lesson: none of the four looked like the character at first.** How each one got there, and in which order to repair, is in [Make it look like the character](likeness.md).
 
 ## Face
 
 | Feedback | Cause | What to do |
 |---|---|---|
 | The face looks flat | We blamed the failed three-quarter measurements on video distortion and bypassed the check. | Keep the stage 3 checks. If one fails, check your geometry first. |
+| The outline is jagged, twice in a row | Only the near side of the jaw had been corrected. The report said "a small corner remains". | Near jaw and far cheek are two edges with two sheets. Enlarge both. |
+| The eyes look somewhere else when she turns | Their depth was assumed from the front drawing. | Read it from the video. |
 | The eyes look completely different and have lost their gentle expression | A model or artist redrew the selected face. | Project the original pixels. |
 | The eyes still look wrong | The camera was below eye level and the smile was too strong. | Shoot close-ups at or slightly above eye level, near head-on. Keep `happy` at 0.5 or less for conversation. |
 | The wink looks like one eye just shut | A normal blink was applied to a single eye. | Coordinate the eye, brow, cheek, and mouth. Draw the wink and have the user approve the reference before building it in 3D. |
 | Pain looks like a grin, and every expression is exaggerated | One closed-eye shape was reused everywhere. | Create distinct shapes for blinking, smiling, winking, and pain. Aim for an expression between exaggerated and sleepy. |
 | The smile feels off | Only the mouth moved, and a camera angle compounded the head tilt. | Animate the eyes and mouth together. Avoid high, oblique close-ups. |
-| The singing mouth looks wrong | The opening was a rectangular hole. | For a custom singing shape, first draw the open mouth and trace its contour. Inspect the in-between shapes when blending. |
+| The singing mouth looks wrong | The opening was a rectangular hole. | Draw the open mouth, let the user choose, and trace it (`express.py`). Inspect the in-between shapes when blending. |
 | Sideways gaze still looks toward camera | The iris did not travel far enough. | Check left, right, up, and down with `shots.py … gaze`. |
 | The chin is too pointed | It was modeled from the front outline alone. | Inspect it at 45° and in profile. Show the user a few alternatives for a correction. |
 
@@ -28,14 +32,18 @@ Read once before coordinating a project. These lessons came from building three 
 | Every shot is from the side | The camera was stationary. | Include orbiting, close-ups, and low angles in the shot plan. |
 | It falls far short of the request | A numeric pass was mistaken for a satisfactory result. | Watch the video at normal speed and assess the result visually. |
 | The lighter model looks different | Only average image differences were checked. | Count white specks and inspect the upper body in close-up. |
-| Eye movement and expressions are missing in the target app | We assumed conformance to the standard was enough. | Ask for target app requirements at the start using the stage 7 checklist. |
+| Eye movement and expressions are missing in the target app | We assumed conformance to the standard was enough. | Ask for target app requirements at the start using the table in [Viewer and app](../goals/viewer.md). |
+| The character is weak | The drawing was plain, and body and motion were finished on it. | Judge the drawing beside a finished character before starting ([Art](../character/01-art.md)). |
 
 ## Workflow
 
-- **Get a rough pass of the complete workflow and show it early.** A seven-hour refinement of a small difference was too slow. Deliver when serious defects are resolved and report minor issues.
+- **Fix the outline first, then get a rough pass of the complete workflow and show it early.** A seven-hour refinement of a small difference was too slow. Deliver when serious defects are resolved and report minor issues.
 - **Put the user's words in the first line of the brief.** Starting with stills after the user asked for a turntable first caused rework. Use the approach the user specified.
 - **Reuse existing results.** Check prior notes and outputs before starting. Repeat a test only when the result changes your next action.
-- **Ask the user about preferences.** Eleven models all ranked a face first that the user did not choose.
+- **Ask the user about preferences.** Eleven models all ranked a face first that the user did not choose. In three of three later choices, too, the user did not take the version we recommended.
+- **Do not let a score choose.** Beauty and similarity scores preferred a version the user had rejected.
+- **Write down when to turn back.** Without a limit, one hairstyle went through about 7,000 variants in two days and ended worse than it began.
+- **Move what you learned into the tool or the guide the same day.** The second secretary failed because the ear, the lock tools, and the comparison sheet of the first had not been carried over.
 - **Match the selected illustration.** An older model may be the reason a replacement was requested.
 - When two minor reports point to the same area, investigate a shared cause.
 - After a fix, recheck previously passing areas it could affect. Keep the previous version. A pixel-identical result suggests the fix did not take effect.

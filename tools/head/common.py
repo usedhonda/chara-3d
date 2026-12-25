@@ -10,7 +10,10 @@ gb = lambda a, s: cv2.GaussianBlur(np.asarray(a, 'float32'), (0, 0), s, borderTy
 el = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
 def pc(x, y): f = PchipInterpolator(x, y); a, b = x[0], x[-1]; return lambda q: f(np.clip(q, a, b))
 def smooth1(a, s): return cv2.GaussianBlur(np.asarray(a, 'float32')[None], (0, 0), s, borderType=cv2.BORDER_REPLICATE)[0].astype(float)
-def load(W): h = json.load(open(W + '/head.json')); h['W'] = W; return h
+def load(W):
+    h = json.load(open(W + '/head.json')); h['W'] = W
+    if 'depth' not in h and os.path.exists(W + '/depth.json'): h['depth'] = json.load(open(W + '/depth.json'))   # depth.py の読み。head.json に "depth": false と書けば使わない
+    return h
 def curves(W): c = json.load(open(W + '/curves.json')); return c
 def pushpull(I, w, sc=(1.5, 3, 6, 12, 24, 48, 96, 200)):
     """w のある所の色を、無い所へなめらかに広げる"""

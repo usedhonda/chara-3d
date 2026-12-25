@@ -1,7 +1,8 @@
 """台本の camera（見せるカメラ）を確かめて、動きのファイルへ入れる。act.py と walk.py が呼ぶ。1つで動かすと、カメラだけを確かめて入れ直す: camera.py 台本.json 動き.clip.json
-どのカットも、数字は「立体に見えるか」「酔わないか」「顔が変に見えないか」のためのもの。書き方は guides/06-motion.md"""
+どのカットも、数字は「立体に見えるか」「酔わないか」「顔が変に見えないか」のためのもの。書き方は goals/video.md の Camerawork"""
 import sys, os, json, base64
 import numpy as np, room as RM
+from scipy.spatial.transform import Rotation as R
 ease = lambda u: u * u * (3 - 2 * u)
 def along(v, u):
     if not isinstance(v, (list, tuple)): return np.full_like(u, float(v))
@@ -9,7 +10,29 @@ def along(v, u):
     if not n: return np.full_like(u, float(v[0]))
     x = np.minimum(u * n, n - 1e-9); i = np.floor(x).astype(int); f = x - i; a = np.array(v, float); g = lambda k: a[np.clip(k, 0, n)]
     return .5 * (2 * g(i) + (g(i + 1) - g(i - 1)) * f + (2 * g(i - 1) - 5 * g(i) + 4 * g(i + 1) - g(i + 2)) * f ** 2 + (3 * g(i) - g(i - 1) - 3 * g(i + 1) + g(i + 2)) * f ** 3)
-def check(C, seconds, loop=False):
+def facing(clip, t):
+    """t 秒の、頭の骨の向き（世界）。親からの回転を、腰から順に掛ける"""
+    i = np.rint(t * clip['fps']).astype(int); i = i % clip['frames'] if clip['loop'] else np.clip(i, 0, clip['frames'] - 1); Q = R.identity(len(t))
+    for b in ('hips', 'spine', 'chest', 'upperChest', 'neck', 'head'):
+        if b in clip['bones']: Q = Q * R.from_quat(np.array(clip['bones'][b])[np.minimum(i, len(clip['bones'][b]) - 1)])
+    return Q
+def face(C, clip, n, s, w):
+    """顔の寄り（見る先が頭か、頭から20cm以内で、see が0.85未満）を、頭の骨の向きから測る。正面から横38度・上18度まで。だめなら、直す yaw と up の行を出す"""
+    a, b = s['t']; t = np.linspace(a, b, max(8, int((b - a) * 30))); u = ease((t - a) / (b - a)); at = s.get('at', 'chest'); L = at if isinstance(at, list) and not isinstance(at[0], (int, float)) else [at]
+    S = clip['spots']; st = 6 / clip['fps']; spot = lambda x: np.stack([np.interp(t, np.arange(len(S[x])) * st, v) for v in np.array(S[x]).T], 1) if isinstance(x, str) else np.tile(np.array(x, float), (len(t), 1))
+    H = spot('head'); P = spot(L[0]) if len(L) == 1 else np.stack([[along([float(spot(x)[i, j]) for x in L], u[i:i + 1])[0] for j in range(3)] for i in range(len(t))])
+    see = along(s['see'], u); d = see / 2 * along(s.get('mm', C.get('mm', 50)), u) / 12; m = (see < .85) & (np.ones(len(t), bool) if 'head' in L else np.linalg.norm(P - H, axis=1) < .2)
+    if not m.any(): return []
+    Q = facing(clip, t)
+    def seen(yaw, up):   # 頭の骨から見た、カメラの向き（横, 上）
+        y, e = np.radians(yaw), np.radians(up); v = P + d[:, None] * np.stack([np.sin(y) * np.cos(e), np.sin(e), np.cos(y) * np.cos(e)], 1) - H; v = Q.inv().apply(v / np.linalg.norm(v, axis=1, keepdims=True)); return np.degrees(np.arctan2(v[:, 0], v[:, 2])), np.degrees(np.arcsin(np.clip(v[:, 1], -1, 1)))
+    yaw, up = along(s['yaw'], u), along(s.get('up', 6), u); h, e = seen(yaw, up); no = m & ((np.abs(h) > 38) | (e > 18))
+    if not no.any(): return []
+    k = max(len(s['yaw']) if isinstance(s['yaw'], list) else 1, len(s['up']) if isinstance(s.get('up'), list) else 1, 3); ny, nu = yaw.copy(), up.copy()
+    for _ in range(6): h1, e1 = seen(ny, nu); ny -= (h1 - np.clip(h1, -32, 32)) * m; nu = np.clip(nu - np.maximum(e1 - 14, 0) * m, -5, 60)
+    ny, nu = [[int(round(float(np.interp(j / (k - 1), u, x)))) for j in range(k)] for x in (ny, nu)]; h2, e2 = seen(along(ny, u), along(nu, u)); ok = not (m & ((np.abs(h2) > 38) | (e2 > 18))).any(); T = t[no]; i = np.flatnonzero(no)[np.argmax(np.maximum(np.abs(h) - 38, e - 18)[no])]
+    return [f'{w}: facial close-up sees the face {abs(h[i]):.0f} degrees from the side and {e[i]:.0f} degrees from above, measured from the head bone ({T[0]:.1f}–{T[-1]:.1f}s; limit 38 and 18). ' + (f'Set "yaw": {json.dumps(ny)}, "up": {json.dumps(nu)} in shot {n}.' if ok else 'The head turns too much for one shot. Reduce look, turn, tilt, or nod in this interval, raise see to 0.85 or more, or move the shot to another time.')]
+def check(C, seconds, loop=False, clip=None):
     """FAILの理由の一覧を返す。空ならPASS"""
     bad, S = [], C.get('shots', []); wide = turn = 0; near = 9.
     if not S: return ['No shots']
@@ -24,9 +47,7 @@ def check(C, seconds, loop=False):
         if up.max() > 60 or up.min() < -5: bad.append(f'{w}: up must be between -5 and 60 degrees.')
         if mm.min() < 20 or mm.max() > 100: bad.append(f'{w}: mm must be between 20 and 100.')
         if d.min() < .45: bad.append(f'{w}: camera too close ({d.min():.2f} m, minimum 0.45 m). Increase see or mm.')
-        if 'head' in L:
-            m = see < .85   # 顔の近くは、正面の近くから撮る。ななめ上や真横の大写しは、絵の顔とちがって見える
-            if m.any() and (np.abs(yaw[m]).max() > 40 or up[m].max() > 18): bad.append(f'{w}: facial close-up (see below 0.85) requires yaw within ±40 degrees and up at most 18 degrees.')
+        if clip: bad += face(C, clip, n, s, w)   # 顔の近くは、顔の正面の近くから撮る。ななめ上や真横の大写しは、絵の顔とちがって見える（首をひねると、奥の目が白目だけになる）
         wide, near, turn = max(wide, see.max()), min(near, see.min()), max(turn, np.ptp(yaw))
     if S[0]['t'][0] > 0: bad.append('The first shot must start at 0 seconds')
     if not loop and S[-1]['t'][1] < seconds - .05: bad.append(f'Camera shots do not cover the motion through {seconds:.1f} seconds.')
@@ -56,7 +77,7 @@ def room(clip, q, base):
 def put(clip, q, base='.'):
     room(clip, q, base); C = q.get('camera')
     if not C: return True
-    n = clip['frames']; bad = check(C, (n if clip['loop'] else n - 1) / clip['fps'], clip['loop']) + (clear(clip, C) if clip.get('room') else []); clip['camera'] = C
+    n = clip['frames']; bad = check(C, (n if clip['loop'] else n - 1) / clip['fps'], clip['loop'], clip) + (clear(clip, C) if clip.get('room') else []); clip['camera'] = C
     for b in bad: print('  Camera:', b)
     print('Camera', 'FAIL' if bad else 'PASS', f'{len(C["shots"])} shots'); return not bad
 if __name__ == '__main__': c = json.load(open(sys.argv[2])); ok = put(c, json.load(open(sys.argv[1])), os.path.dirname(sys.argv[1])); json.dump(c, open(sys.argv[2], 'w'), ensure_ascii=False, separators=(',', ':')); sys.exit(0 if ok else 1)
