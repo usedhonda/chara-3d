@@ -45,3 +45,7 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | The chest stays rigid, or a necklace or hat tip does not move | Only the hair has springs. | See "Things that should sway" in [Viewer and app](../goals/viewer.md). |
 | Hair tips or a chain sink into the body, or stop at the same place whatever their length | A collider or gravity decides where they rest, not their shape. | Check collider size and gravity before reshaping. |
 | `check.py` fails only for the shoes in the side view | The far foot is visible above the near shoe, because the drawing looks slightly down. | Compare the near shoe by eye. If its outline fits, report the line and continue. |
+| The bow or the knot looks like a flat plate from the side | It is a painted plate. | Build loops, tails, and knot as solids. See `help/extend.md`. |
+| Body and video seem to disagree at the same angle | The head clip and the full-body clip turn at different speeds. Using the angles of one for the other was up to 15° off. | Run `turn.py` on each clip and use its own `angles.npz`. |
+| Oval stains on the shoulder or back after pasting video frames | Small gathers were stretched. | Leave those areas out of the paste, or paste them at their own size. |
+| A shine map read from the video gives dark horizontal bands and a green tint | Reading the brightness by surface direction mixes in the drawn strokes. We tried it four times. | Do not use it. Brighten and widen only the strokes of the highlight band. |
