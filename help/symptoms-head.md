@@ -144,6 +144,10 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | The throat is open and the chin sinks into the collar in profile | The head sits too far back. | Use the depth printed by `bodyturn.py` (stage 5, check 0). |
 | A black line or triangle appears under the chin | The outline wraps under the chin. | This is handled by the tools. Check that `jaw_rise` was not set to zero if it recurs. |
 | Background shows beside the neck, below the ear, when the head nods | There is no hair surface between the side lock and the back hair. | Set `hair.rear_wall`, and check 12°, 25° and 45° nods at 0° and ±45°. |
+| Lock ends look torn, stepped, or thread-like at 115°–135° and 225°–245° | The cutout joins edges read from many frames, and the ends sway between frames. Shaving pixels off the edge leaves threads and lumps. | Set `hair.tidy`, which refits every lock end as two curves that meet in a point. Add `hair.drape` if a dent remains between the side lock and the back hair |
+| The opening around the ear has a flat, ragged top | The side lock and the back hair are read from different frames, so the small locks above the ear are lost. | Set `hair.ear_tuft` |
+| A small patch of background shows behind the top of the ear in a deep nod | The wall behind the ear starts at the tip of the small lock instead of at the rear edge of the opening, or it starts too low. | Use the current `build.py`, which carries the wall up inside the hair. Check the 45° nod at +30° and -45° enlarged |
+| A flat dark square shows behind the ear from the front | The wall behind the ear is painted in one color. | Use the current `build.py`, which continues the picture of the neighboring hair onto the wall |
 | A thin dark line shows between the far side of the neck and the collar | A gap between neck, collar, and jacket lets a dark inner surface through. | Render the parts one at a time in loud colors. Widen the base of the neck or add a backing in the collar color. |
 
 ## Watercolor or paper-textured artwork
@@ -153,3 +157,7 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | Face reconstruction stops before validation, or blue dots in `read.jpg` sit on hair | Skin and paper have almost the same color. | Leave `skin_rb` out of `marks.json`. The tool removes the paper first and picks the threshold. |
 | Side locks are wavy, torn, or show skin through them | The pale face was carved away as background in profile frames. | The tool restores enclosed areas and prints `largest area restored`. If it recurs, escalate. |
 | The sleeve gap is reported as closed | Paper grain is read as part of the figure. | Use the images `prep.py` writes to `$W/body`. |
+| Wrinkles, lines beside the mouth, or bags under the eyes are missing on the 3D | Thin lines near hair are removed as hair shadows. | Set `"paint": {"face_lines": true}` and rerun from `paint.py`. |
+| The outline is 20 px or more off all around, and the log prints a hair bottom near 1439 | Dark clothes were taken as hair. | Set `hull.tip` to the height where the hair ends. |
+| The ear shows a piece of neck | A strip of skin below the ear was taken as the ear. | Update the tools. An ear must now begin near eye height. |
+| The nose is pinched although the drawing has a broad one | The default nose is narrow. | Add `nose_width` to `marks.json` (stage 3). |

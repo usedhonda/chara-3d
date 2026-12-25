@@ -12,4 +12,7 @@ base=dict(video=m['video'],**({'nose_views':m['nose_views']} if 'nose_views' in 
  skin=[rb,150],rows=[I(322),I(506)],nose_y=I(392),eye_top=I(296),front_box=[int(c-102*k),I(250),int(c+102*k),I(506)],pins={'0':0.},view=[I(215),I(540)])
 one=dict(base,contour_y=[I(350),I(498),2],smooth=[1.,1.5],nose_take=1.,w_mark=8,nose_w=[[y,round(w*k,1)] for y,w in S([(280,.5),(295,4.3),(318,6.5),(346,9.4),(366,13.7),(381,15.8),(391,13.7),(400,7.2),(406,.5),(530,.5)])],soft=S([(280,5),(339,5),(353,3),(393,3),(405,1),(415,.6),(463,.6),(484,1),(530,1)]))
 two=dict(base,contour_y=[I(306),I(500),2],smooth=[1.,1.5],nose_take=.8,w_mark=5,mark_w=dict(iris=1,eyeIn=1,eyeOut=1,mouth=0),sil_iter=8,nose_w=[[y,round(w*k,1)] for y,w in S([(280,.5),(322,.5),(334,8),(346,13),(366,19),(381,22),(391,19),(400,10),(407,.5),(530,.5)])],soft=S([(280,5),(339,5),(352,3),(393,3),(405,2),(415,1.5),(463,1.5),(484,1.2),(530,1.2)]))
+if 'nose_width' in m:   # 正面の絵の、小鼻のはしからはしまでの幅（720四方の画素）。鼻の山は、はしの手前でほおとつながるので、少し広く取る
+    f=m['nose_width']/2/.8/(22*k); print('Nose width factor',round(f,2))
+    for t in (one,two): t['nose_w']=[[y,round(max(w*f,.5),1)] for y,w in t['nose_w']]
 json.dump(dict(read=dict(base,contour_y=one['contour_y']),one=one,two=two),open(sys.argv[2],'w'),indent=1); print('Wrote configuration',sys.argv[2],'face width scale',round(k,3))

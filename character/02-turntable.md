@@ -13,7 +13,7 @@ Use the video for shape. The selected front-facing illustration supplies the fac
 3. Run `$PY $S/tools/lib/turn.py $W/in/turn.mp4 $W/turn @0=0 @12=360`. For another duration, change the 12. Pin only the start and the end; the tool reads the angles between them from the movement in the picture. **Never pin 90° at 3 seconds because the prompt asked for it.**
 4. If the final line reports a pass, open `$W/turn/turn.jpg` and check:
    - No eyes close in any frame.
-   - Around 3 seconds the nose points left on screen, around 6 seconds the head faces straight back, and around 9 seconds the nose points right. For the opposite rotation, reverse the video in time with `ffmpeg -i input.mp4 -vf reverse -an output.mp4`.
+   - Around 3 seconds the nose points left on screen, around 6 seconds the head faces straight back, and around 9 seconds the nose points right. Look at these four moments yourself even when `turn.py` passes. One of our clips turned right, back, and right again, and never showed the left side; `turn.py` now reports this as `reverse` with the seconds. For the opposite rotation, reverse the video in time with `ffmpeg -i input.mp4 -vf reverse -an output.mp4`.
    - The first and last frames have the same shape, and the hair length stays constant.
 
 ## If validation fails
@@ -40,7 +40,7 @@ Leave minor color changes alone. Take colors from the selected illustration. Lim
    $PY $S/tools/body/sides.py $W/in/body.mp4 $W/in
    $PY $S/tools/body/prep.py $W/in/front.png $W/in/side.png $W/in/back.png $W/body
    ```
-5. If validation passes, open `$W/body/prep.jpg` and check that all three images have the same clothing details and that the nose points left in the profile. `prep.py` compares the height of matching lines in many narrow bands and prints each band. `NOT JUDGED` means the front and the side of this outfit share too few lines: compare eyes, chin, waist, hems, and soles by eye. A failure means that the proportions differ from the front view. Append the side and rear timestamps to the `sides.py` command (for example, `3.3 6.2`), adjust in 0.1-second increments, and regenerate the video if that still fails. A slightly raised far foot can be left alone because stage 5 detects it.
+5. If validation passes, open `$W/body/prep.jpg` and check that all three images have the same clothing details and that the nose points left in the profile. `prep.py` compares the height of matching lines in many narrow bands and prints each band. `NOT JUDGED` means the front and the side of this outfit share too few lines. It is not a pass, and the command returns an error so that nobody mistakes it for one: compare eyes, chin, waist, hems, and soles by eye and write down the result. A failure means that the proportions differ from the front view. Append the side and rear timestamps to the `sides.py` command (for example, `3.3 6.2`), adjust in 0.1-second increments, and regenerate the video if that still fails. A slightly raised far foot can be left alone because stage 5 detects it.
 
 ### Asymmetric outfits
 

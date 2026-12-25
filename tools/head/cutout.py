@@ -46,6 +46,7 @@ def unbrow(A, L, C):
     h, w = A.shape[:2]; u = C['unit']; hair = L['hair'] > .5; z = browzone(C, h, w, 1, 13, 36) & (cv2.dilate(hair.astype('uint8'), el(5)) > 0); ok = hair & ~z; G = gb(A, 1.2) @ LUM; gx, gy = cv2.Sobel(G, cv2.CV_32F, 1, 0), cv2.Sobel(G, cv2.CV_32F, 0, 1); far = cv2.dilate(z.astype('uint8'), el(int(90 * u) | 1)) > 0; k = ok & far & (cv2.erode((~z).astype('uint8'), el(5)) > 0)
     J = pushpull(np.dstack([gx * gx, gx * gy, gy * gy]), k, (6, 12, 24, 48)); t = .5 * np.arctan2(2 * J[..., 1], J[..., 0] - J[..., 2]) + np.pi / 2; d = np.stack([np.cos(t), np.sin(t)], -1); d *= np.sign(d[..., 1:] + 1e-9)   # 束の流れる向き（下向き）
     y0, x0 = np.nonzero(z); S = []
+    if not len(x0): print('brow does not touch the hair, nothing to take out'); return A   # 額の出る短い髪
     for sg in (-1, 1):
         x, y = x0.astype(float), y0.astype(float); n = np.zeros(len(x)); on = np.ones(len(x), bool); hit = np.zeros(len(x), bool)
         for _ in range(int(110 * u)):

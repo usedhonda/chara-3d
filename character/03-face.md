@@ -23,6 +23,7 @@ Run `export PY=…` before starting because the scripts read this environment va
    ```text
    {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[frame,x,y],[frame,x,y],[frame,x,y],[frame,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y}
    ```
+   For a broad nose, add `"nose_width": pixels`, the distance from the outer edge of one nostril wing to the other in the 0° frame. Without it the tool builds the narrow nose of our own characters and the nose turns out pinched. This widens the nose; it does not correct wrong `nose_views`. If 30° passes but 45° and 60° stick out too far, reread the four `nose_views` first.
    Leave out `skin_rb`. The setup script measures the cheeks and prints the threshold it chose.
 5. Run `$PY -I $T/setup.py $F/marks.json $F/config.json && bash $T/run.sh $F/config.json $F/out` (about a minute). Read the validation section and check that the final line reports a pass with no failing rows. The nose must project at least 85% of the reference in each view and 90–112% when averaged across left and right. The average deviation of the far cheek must be at most 3 pixels. In `$F/out/relief.jpg`, the top shows the video and the bottom shows the reconstruction. Green crosses mark the reference and red crosses mark the reconstructed features.
 6. **If it passes, skip to step 9. Leave the tilt and parameters as they are.**

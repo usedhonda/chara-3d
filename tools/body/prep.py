@@ -14,7 +14,7 @@ def flat(a):
     if (d[far] > 9).mean() < .01: return a
     k = np.clip(cv2.GaussianBlur(cv2.dilate(m.astype('uint8'), np.ones((3, 3), 'uint8')).astype('float32'), (0, 0), .7), 0, 1)[..., None]; print('Flattened the paper texture in the background'); return (a * k + bg * (1 - k)).clip(0, 255).astype('uint8')
 def main(front, side, back, W):
-    os.makedirs(W, exist_ok=True); O = {}; I = []; ok = True
+    os.makedirs(W, exist_ok=True); O = {}; I = []; ok = True; unsure = []
     for n, f in (('front', front), ('side', side), ('back', back)):
         a = flat(cv2.imread(f)); m, bg = mask(a); y = np.flatnonzero(m.sum(1) > 2); s = (GROUND - TOP) / (y[-1] - y[0]); at = lambda v: int(y[0] + (v - TOP) / s)
         if n == 'side': c = np.mean([(r := np.flatnonzero(m[at(v)]))[[0, -1]].mean() for v in range(1395, 1415, 4)]); x0 = Z0   # 足首の真ん中を、奥行き 0 とする
@@ -30,7 +30,7 @@ def main(front, side, back, W):
             a = g['front'][c - 110:c + 110]; q = [float(np.corrcoef(a[:len(b)], b)[0, 1]) for b in (g[n][c - 110 + d:c + 110 + d] for d in range(-40, 41))]; k = int(np.argmax(q))
             if q[k] >= .75 and 0 < k < 80: B.append((c, k - 40))
         O[n]['bands'] = B; best = float(np.median([d for _, d in B])) if len(B) >= 3 else None; O[n]['shift'] = best; seen = ' '.join(f'y{c}:{d:+d}' for c, d in B)
-        if best is None: print(f'{n}: NOT JUDGED. Fewer than 3 heights show the same line as the front. In prep.jpg compare eyes, chin, waist, hems, and soles by eye; accept up to 14 px. ({seen})'); continue
+        if best is None: unsure.append(n); print(f'{n}: NOT JUDGED. Fewer than 3 heights show the same line as the front. In prep.jpg compare eyes, chin, waist, hems, and soles by eye; accept up to 14 px. ({seen})'); continue
         print(f'{n}: height difference from front reference {best:+.0f} px', 'PASS' if abs(best) <= 14 else 'FAIL (regenerate the reference to get 14 px or less)', f'({seen})'); ok &= abs(best) <= 14
-    cv2.imwrite(W + '/prep.jpg', np.hstack(I)); json.dump(O, open(W + '/size.json', 'w'), indent=1); print('PASS' if ok else 'FAIL'); return ok
+    cv2.imwrite(W + '/prep.jpg', np.hstack(I)); json.dump(O, open(W + '/size.json', 'w'), indent=1); print('FAIL' if not ok else f"NOT JUDGED: {' and '.join(unsure)}. This is not a pass. Compare the heights in prep.jpg by eye and write down the result" if unsure else 'PASS'); return ok and not unsure
 if __name__ == '__main__': sys.exit(0 if main(*sys.argv[1:5]) else 1)

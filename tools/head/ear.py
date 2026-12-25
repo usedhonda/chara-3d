@@ -8,7 +8,7 @@ def region(f, x0, x1, y0, y1, sk, hc):
     """コマの中の、髪に囲まれた肌のかたまり（耳）"""
     n = f.shape[1]; c = f[y0:y1, n // 2 + x0:n // 2 + x1].astype('float32'); rb = c[..., 2] - c[..., 0]; m = (rb > .40 * (sk[2] - sk[0])) & (c[..., 2] > .5 * (sk[2] + hc[2])); return cv2.morphologyEx(m.astype('uint8'), cv2.MORPH_CLOSE, el(3))   # 大きくすると、耳たぶの下の線をまたいで首とつながる
 
-def find(H, F, a, O, ye, u, sk, hc):
+def find(H, F, a, O, ye, u, sk, hc, low=1e9):
     """耳だけが、ほおとも首ともつながらずに見えている向きのうち、いちばん大きく写っている物を選ぶ（横に近いほど少し有利）。返す: (側, 角度, コマ, マスク, 左上)"""
     s = H['scale']; n = F.shape[2]; best = None; y0, y1 = int((ye - 110 * u) / s), int((ye + 330 * u) / s)
     for sg in (1, -1):
@@ -17,6 +17,7 @@ def find(H, F, a, O, ye, u, sk, hc):
             for c in range(1, k):
                 x, y, w, h, A = st[c]
                 if A < 700 * u * u * (n / 720) ** 2 or y + h > m.shape[0] - 4 or y < 3 or h > 120 * u or h < 45 * u or w > h * 1.05: continue
+                if (y + y0) * s > low: continue   # 耳は目の高さのあたりから始まる。鼻の高さより下から始まる物は、首
                 if x + x0 < np.cos(q) * 85 * u - 50 * u * np.sin(q): continue   # ほお
                 v = A * (1 + min(t, 56) / 90.) * (1 - .02 * max(t - 58, 0))   # 正面すぎると後ろの髪に、横すぎると外のふちが、かくれる
                 if best is None or v > best[0]: best = (v, sg, t, i, l == c, (x0, y0))
@@ -25,8 +26,8 @@ def find(H, F, a, O, ye, u, sk, hc):
 def main(W):
     H = load(W); s = H['scale']; F, M, a = frames(H); L = np.load(W + '/layers.npz'); C = curves(W); u = C['unit']; sk, hc = L['skincol'], L['haircol']; O = np.load(W + '/hull.npz')['O']; ye = (C['eye']['L']['iris'][1] + C['eye']['R']['iris'][1]) / 2; cfg = H.get('ear_part', {}); out = W + '/ear.npz'
     if os.path.exists(out): os.remove(out)
-    b = find(H, F, a, O, ye, u, sk, hc)
-    if b is None or cfg.get('none'): print('ear: hidden by hair, no ear part'); return
+    b = find(H, F, a, O, ye, u, sk, hc, (ye + H['marks']['nose_y']) / 2)
+    if b is None or cfg.get('none'): print('ear: no ear found, no ear part. Correct when hair covers the ears. If the character shows an ear, open hull.jpg: the ear is missing from the 3D head'); return
     _, sg, t, i, m, (x0, y0) = b; n = F.shape[2]; f = lambda j: F[j] if sg > 0 else F[j][:, ::-1]; ang = lambda j: abs((a[j] + 180) % 360 - 180)
     # 耳たぶの付け根: 耳たぶの下に、ほおの肌が細く続いて写る。そこを切り落とし、付け根（あごの線の始まり）の横位置と高さを覚える
     m = m.copy(); rows = np.flatnonzero(m.any(1)); run = []; notch = np.array([np.nan, np.nan]); wmax = m.sum(1).max()

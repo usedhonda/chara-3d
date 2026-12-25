@@ -85,6 +85,20 @@ def cheek(A, M, J, u):
         w = np.array([v[1] for v in H[-(i + 1):]]); g = np.isfinite(got[:i + 1]); w = np.where(g, got[:i + 1], w) if g.any() else w; last = np.flatnonzero(g)[-1] if g.any() else 0; w = cv2.medianBlur(np.maximum.accumulate(cv2.medianBlur(w[None].astype('float32'), 5)[0])[None], 5)[0]; sl = max((w[last] - w[max(last - 30, 0)]) / max(min(last, 30), 1), 0); r_ = np.arange(1, len(ys) - last); w = np.r_[w[:last + 1], w[last] + sl * 22 * u * (1 - np.exp(-r_ / (22 * u)))]; w = smooth1(w, 6.); o[e] = np.c_[fx + sg * w, ys][::3].round(2).tolist(); print('cheek', e, 'followed up to y =', int(ys[last]), 'of', int(ys[-1]))
     return o
 
+def byhand(J, c, G, M, u):
+    """顔のふちを手で読んだ点（head.json の "face_line"）に置きかえる。{"L": [[x, y], …], "R": …}、あごの先の近くから目の高さまで。肌の側ではなく、線の真ん中"""
+    from scipy.interpolate import PchipInterpolator as PC; J = np.array(J); O = np.array([(M['mouthL'][0] + M['mouthR'][0]) / 2, (M['mouthL'][1] + M['mouthR'][1]) / 2]); th = np.arctan2(J[:, 0] - O[0], J[:, 1] - O[1]); r = np.hypot(*(J - O).T); ye = (M['irisL'][1] + M['irisR'][1]) / 2; out = {}
+    for e, sg in (('L', 1), ('R', -1)):
+        if e not in G: out[e] = c[e]; continue
+        P = np.array(G[e], float); P = P[np.argsort(-P[:, 1])]
+        if len(P) < 5: raise SystemExit('face_line needs at least five points per side, from the chin to eye height')
+        s_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; v = np.linspace(0, s_[-1], 400); D = np.stack([PC(s_, P[:, i])(v) for i in (0, 1)], 1); a = np.arctan2(D[:, 0] - O[0], D[:, 1] - O[1]) * sg; k = np.argsort(a); m = (th * sg >= a.min()) & (th * sg > 0); r[m] = np.interp(th[m] * sg, a[k], np.hypot(*(D - O).T)[k])
+    J = O + np.stack([np.sin(th), np.cos(th)], 1) * smooth1(r, 1.)[:, None]
+    for e, sg in (('L', 1), ('R', -1)):
+        if e not in G: continue
+        P = np.array(G[e], float); P = P[np.argsort(P[:, 1])]; y0 = J[-1 if sg > 0 else 0]; ys = np.arange(int(y0[1]) - 2, int(ye + 8 * u), -1); x = PC(P[:, 1], P[:, 0])(np.clip(ys, P[0, 1], P[-1, 1])); out[e] = np.c_[x, ys][::3].round(2).tolist()
+    print('face edge taken from face_line:', ' '.join(sorted(G))); return J.round(2).tolist(), out
+
 def brow(A, M):
     side = 'L' if 'browL' in M else 'R'; P = np.array(M['brow' + side], float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; u = np.linspace(0, t[-1], 60); from scipy.interpolate import PchipInterpolator as PC; c = np.stack([PC(t, P[:, i])(u) for i in (0, 1)], 1); d = np.gradient(c, axis=0); d /= np.hypot(*d.T)[:, None]; n = np.c_[-d[:, 1], d[:, 0]]; n *= np.sign(n[:, 1:]); L = gb(A, .7) @ LUM; r = np.arange(-24, 24.1, .5); q = c[:, None] + n[:, None] * r[None, :, None]; v = cv2.remap(L.astype('float32'), q[..., 0].astype('float32'), q[..., 1].astype('float32'), cv2.INTER_LINEAR); lev = 150.
     a, b = [], []
@@ -102,6 +116,7 @@ def brow(A, M):
 
 def main(W):
     h = load(W); A = cv2.imread(W + '/art.png'); M = h['marks']; E1 = {e: eye(A, M, e) for e in 'LR'}; J_ = jaw(A, M); un = abs(M['irisL'][0] - M['irisR'][0]) / 289.; c = dict(eye={e: eye(A, M, e, E1['R' if e == 'L' else 'L']) for e in 'LR'}, lip=lip(A, M), jaw=J_, cheek=cheek(A, M, J_, un), brow=brow(A, M), fx=(M['irisL'][0] + M['irisR'][0]) / 2, unit=un)
+    if h.get('face_line'): c['jaw'], c['cheek'] = byhand(c['jaw'], c['cheek'], h['face_line'], M, un)
     json.dump(c, open(W + '/curves.json', 'w')); K = 3; I = cv2.resize(A, None, fx=K, fy=K, interpolation=cv2.INTER_CUBIC); ln = lambda P, col, cl=False, t=2: cv2.polylines(I, [np.rint((np.asarray(P, float) + .5) * K * 8).astype(int)], cl, col, t, cv2.LINE_AA, 3)
     for e in 'LR': q = c['eye'][e]; ln(q['ring'], (0, 170, 0), True); ln(np.array(q['lashtop']).T, (200, 60, 255)); x, y, rx, ry = q['iris']; t = np.linspace(0, 2 * np.pi, 90); ln(np.c_[x + rx * np.cos(t), y + ry * np.sin(t)], (255, 90, 0), True); ln(c['brow'][e], (0, 140, 255), True)
     ln(np.c_[c['lip']['x'], c['lip']['y']], (0, 0, 255)); ln(c['jaw'], (220, 200, 0)); [ln(c['cheek'][e], (220, 200, 0)) for e in 'LR']; u = c['unit']; x0, x1 = int(M['eyeOutR'][0] - 70 * u), int(M['eyeOutL'][0] + 70 * u); y0, y1 = int(M['irisL'][1] - 150 * u), int(M['chin_y'] + 40 * u); J = I[y0 * K:y1 * K, x0 * K:x1 * K]; cv2.imwrite(W + '/trace.jpg', cv2.resize(J, None, fx=1.5 / K * 1.3, fy=1.5 / K * 1.3, interpolation=cv2.INTER_AREA), [1, 92])

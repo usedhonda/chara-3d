@@ -29,6 +29,7 @@ def edge(I, t, m, ys, s, c0, thr, xin):
 def main(W, n=4):
     H = load(W); s = H['scale']; F, M, a = frames(H); a = (np.asarray(a, float) + 180) % 360 - 180; L = np.load(W + '/layers.npz'); hi, lo = L['skincol'] @ LUM, L['haircol'] @ LUM; thr = .5 * (hi + lo); c0 = (F.shape[2] - 1) / 2; out = W + '/far.npz'
     if os.path.exists(out): os.remove(out)
+    if surf(W)[0].jcurve is None: print('NOT JUDGED: far edge of the face not fitted, because jaw.py found no jaw line. The head still builds, with a plain jaw. For a likeness, write "jaw_line" in head.json (stage 4) and run again'); return   # この段の補正は、あごの線と組で使う
     D = np.zeros((len(YG), len(PH)), float); I = np.flatnonzero((np.abs(a) >= 12) & (np.abs(a) <= 62)); ny, nx = D.shape; d2 = lambda k: diags([1, -2, 1], [0, 1, 2], shape=(k - 2, k)); Rg = vstack([kron(identity(ny), d2(nx)) * 3., kron(d2(ny), identity(nx)) * 3.]); pin = diags(np.where((np.abs(np.tile(PH, ny)) > 92) | (np.repeat(YG, nx) < 690), 30., .15))
     for it in range(n + 1):
         h, sk = surf(W); V, T, ph = sk['V'], sk['T'], sk['ph']; u = h.u; ys = np.arange(700 * 1., h.chin - 2, 4.); r, c, w, e, keep = [], [], [], [], {}; bot = float(np.array(h.C['jaw'])[:, 1].max())

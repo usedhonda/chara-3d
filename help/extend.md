@@ -21,7 +21,7 @@ Components use row-by-column grids. Rows track height, and column 0 is directly 
 
 ## Characters that need this guide first
 
-- **Short or upswept hair with free ears.** Build the skull and both ears completely, then the hair as a cap that follows the outline of the turntable, with the drawn tips cut out along its edge. The hairline is visible all around, so trace it at every 30°. Skip the side-lock steps of `hair.py`.
+- **Short or upswept hair with free ears.** Try the standard tools first with the settings in stage 4, "Older, broader, or short-haired characters"; the hair itself may already fit. What is still missing is the ears: `ear.py` cuts an ear out only where hair surrounds it on all sides. Build both ears completely and attach them to the head bone. The hairline is visible all around, so check it at every 30°.
 - **A long open coat.** Treat it as three parts: body, two front panels that hang free, and a back panel with its slits. The lining needs its own color and its own surface. Take the slits and the hem from the turntable. Keep the legs complete underneath.
 - **Scarf, tassels, necklaces.** Build them last, as separate parts on the chest bone, and paint each from the view that faces it.
 
@@ -40,6 +40,7 @@ These are plans from studying three such characters, not finished tools. Record 
 - **Do not take depth from a single-picture depth estimator.** In one test it was off by about 1 cm around the head. Use the turntable.
 - **A new accessory:** paint options onto a real render, let the user choose, and fit the model to that picture. Keep seasonal items as a separate version of the character.
 - **Precompute the movement of long sashes or hanging fabric for each animation.** Collision spheres on the hips and legs alone can let the sash sink into the legs. Limit the bend between adjacent bones to 45° and smooth it across frames.
+- **A seated body.** Do not bend a standing body into the seat. We tried it: holes opened where the thighs meet the hips, the hem did not rest on the knees, and the shoes twisted. Build the lower body in the seated shape from seated turntables. The picture is also wider than tall, so the 1024-pixel frame of the body tools is too narrow.
 - **Use two longer spring bones for hair.** A chain of short bones can flip when the head drops abruptly.
 - **Measure side-view thickness when the body looks bulky.** Check it before changing leg width.
 - **Keep asymmetric clothes asymmetric.** Preserve the side of a sash or knot.

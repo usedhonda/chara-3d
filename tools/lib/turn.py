@@ -70,6 +70,14 @@ def mirror(M, dg, k):  # 半周あとの輪郭は左右反対になるはず。�
         o.append((b, dg[n]))
     return np.array(o)
 
+def backward(tr, N, v):
+    """途中で向きを変えて逆に回った角度。区間ごとの角度は向きを正にそろえてあるので、それだけでは分からない。見えている面の点は、いつも回る向きと同じ側へ動く。その向きが、いちばん長く続いた向きと反対の間に回った角度を足す"""
+    s = [[] for _ in range(N - 1)]
+    for a, p in tr:
+        for i, q in enumerate(np.diff(p[:, 0])): s[a + i].append(q)
+    m = np.array([np.median(q) if len(q) > 5 else np.nan for q in s]); ok = np.isfinite(m); m = np.interp(np.arange(N - 1), np.flatnonzero(ok), m[ok]); m = np.convolve(np.r_[[m[0]] * 4, m, [m[-1]] * 4], np.ones(9) / 9, 'valid'); w = np.maximum(v, 0); d = np.sign((np.sign(m) * w).sum()) or 1.; bad = np.sign(m) == -d; q = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0])); R = [(float(w[a:b].sum()), int(a), int(b)) for a, b in zip(q[::2], q[1::2])]
+    return max(R) if R else (0., 0, 0)
+
 def still(v, fps):
     """止まっている時間（毎秒3度より遅い、いちばん長い所）と、逆に回った角度"""
     d = np.convolve(np.r_[[v[0]] * 2, v, [v[-1]] * 2], np.ones(5) / 5, 'valid'); q = np.flatnonzero(np.diff(np.r_[0, (d * fps < 3).astype(int), 0])); R = [(b - a, a) for a, b in zip(q[::2], q[1::2])]; n, a = max(R) if R else (0, 0)
@@ -80,6 +88,7 @@ def analyse(F, fps=24., pins={}, known=None, turn=360., tr=None):
     if tr is None: tr = tracks(np.array([cv2.cvtColor(i, cv2.COLOR_BGR2GRAY) for i in F]), M)
     win = windows(tr, N, k); dg, raw, v = angles(tr, N, win, known, turn); g = [w for w in win if 'px' in w]; sp = np.diff(dg) * fps; top = np.array([np.where(q.any(1))[0][0] for q in M]) * k; mi = mirror(M, dg, k)
     o = dict(frames=N, size=[W, H], fps=fps, tracks=len(tr), rigid_px=dict(median=round(float(np.median([w['px'] for w in g])), 2), worst=round(max(w['px'] for w in g), 2), near=round(float(np.mean([w['near'] for w in g])), 2)), turn_from_pattern=round(raw, 1), speed_deg_per_s=dict(min=round(float(sp.min()), 1), max=round(float(sp.max()), 1)), mirror=dict(mean=round(float(mi[:, 0].mean()), 4), min=round(float(mi[:, 0].min()), 4), at=round(float(mi[mi[:, 0].argmin(), 1]))), top_px=[round(float(top.min()), 1), round(float(top.max()), 1)], **still(v, fps))
+    b = backward(tr, N, v); o['reverse_deg'] = round(max(o['reverse_deg'], b[0]), 1); o['reverse_s'] = [round(b[1] / fps, 2), round(b[2] / fps, 2)]
     o['windows'] = [[w['a'], w['n'], round(w.get('px', -1), 2), round(w.get('near', -1), 2), round(w['turn'], 1) if w.get('turn') is not None else None, round(float(dg[w['b']] - dg[w['a']]), 1)] for w in win]
     for t, f in pins.items():
         p = cv2.resize(cv2.imread(f), (W, H), interpolation=cv2.INTER_AREA); c = np.where(np.abs((dg - t + 180) % 360 - 180) < 30)[0]; d = [np.abs(cv2.GaussianBlur(F[n], (0, 0), 1).astype(int) - cv2.GaussianBlur(p, (0, 0), 1)).mean() for n in c]; b = int(np.argmin(d)); o.setdefault('pins', {})[f'{t:g}'] = dict(diff=round(float(d[b]), 2), at_deg=round(float(dg[c[b]]), 1), at_s=round(c[b] / fps, 2))
@@ -114,4 +123,4 @@ if __name__ == '__main__':
     else:
         F, fps = read(sys.argv[1]); O = sys.argv[2]; os.makedirs(O, exist_ok=True); pin = {float(s.split('=')[0]): s.split('=', 1)[1] for s in sys.argv[3:] if s[0] != '@'}; kn = {min(int(round(float(s[1:].split('=')[0]) * fps)), len(F) - 1): float(s.split('=')[1]) for s in sys.argv[3:] if s[0] == '@'}
         o, d = analyse(F, fps, pin, kn or None); json.dump(o, open(O + '/turn.json', 'w'), ensure_ascii=False, indent=1); sheet(F, d['dg'], O + '/turn.jpg'); np.savez_compressed(O + '/angles.npz', dg=d['dg']); print(json.dumps(o, ensure_ascii=False))
-        r, t, sp = o['rigid_px'], o['turn_from_pattern'], o['speed_deg_per_s']; ok = r['median'] <= 1. and r['worst'] <= 2.5 and 335 <= t <= 385 and o['reverse_deg'] < 3 and o['still_s'] <= 1.5; print(f"Tracking error median {r['median']} (max 1.0), worst {r['worst']} (max 2.5), rotation {t:.0f}° (335–385), speed {sp['min']:.0f}–{sp['max']:.0f}°/s, reverse {o['reverse_deg']:.0f}° (max 3), longest standstill {o['still_s']}s at {o['still_at_s']}s (max 1.5; the angles are read from the picture, so a short one does no harm) →", 'PASS. Inspect turn.jpg for blinking and compare the first and last frames.' if ok else 'FAIL')
+        r, t, sp = o['rigid_px'], o['turn_from_pattern'], o['speed_deg_per_s']; ok = r['median'] <= 1. and r['worst'] <= 2.5 and 335 <= t <= 385 and o['reverse_deg'] < 3 and o['still_s'] <= 1.5; print(f"Tracking error median {r['median']} (max 1.0), worst {r['worst']} (max 2.5), rotation {t:.0f}° (335–385), speed {sp['min']:.0f}–{sp['max']:.0f}°/s, reverse {o['reverse_deg']:.0f}° at {o['reverse_s'][0]}–{o['reverse_s'][1]}s (max 3), longest standstill {o['still_s']}s at {o['still_at_s']}s (max 1.5; the angles are read from the picture, so a short one does no harm) →", 'PASS. Inspect turn.jpg for blinking and compare the first and last frames.' if ok else 'FAIL')
