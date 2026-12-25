@@ -1,69 +1,68 @@
-# 1 絵をそろえる
+# 1. Prepare the artwork
 
-目的: 3Dの元になる、正面の絵を1枚決める。ここで決めた正面の顔は、最後まで描き直さない。
-担当: 絵を持っている本人。無ければ、画像を作れる AI が描き、**選ぶのは本人。** 選ばれるまで先へ進まない。
+Choose one front-facing illustration as the source for the 3D character. Preserve the selected face throughout the workflow. The user provides the illustration or chooses one made by an image-generation tool. Wait for their choice before proceeding.
 
-**要る絵はこの1枚だけ。** 横と後ろは、段階2の一周動画から取る。横や後ろの静止画は作らなくてよい。
+**One illustration is enough.** Stage 2 extracts the side and back views from the turntable video.
 
-## 対応している形
+## Supported designs
 
-髪: あごから肩までの、下ろした髪。服: えり付きシャツ、胸当て付きエプロン、ズボン、平らな靴。
-対応していない: めがね、帽子、結んだ長い髪、獣の耳、スカートだけの服、しっぽ、エプロンのない服。これらは道具を足さないと作れない。始める前に本人へ伝え、足すなら `08-extend.md`（上位モデルの仕事）。
-頭だけ（段階2〜4）なら、髪の形が合っていれば、服に関係なく作れる。
+The standard workflow supports loose, chin- to shoulder-length hair, a collared shirt, a bib apron, trousers, and flat shoes. Glasses, hats, long tied-up hair, animal ears, skirts without trousers, tails, and outfits without an apron require additional tooling. Tell the user before starting. If they want to extend the workflow, see `08-extend.md`; assign that work to the lead model.
 
-## 作る物
+For a head-only result, run stages 2–4. Any outfit works if the hairstyle is supported.
 
-| 絵 | 決まり |
+## Inputs to prepare
+
+| Image | Requirements |
 |---|---|
-| 選ばれた1枚 | まっすぐ正面を向いた、「胸から上の大きなアップ」と「全身の立ち姿」。1枚に並べてあるのがいちばんよい。全身だけの絵なら、頭の高さが600画素はほしい（小さいと、貼った顔がぼける） |
-| `in/front.png` 正面の全身 | 縦長 1024×1536。まっすぐ立ち、腕は体から少し離して下ろす。手は空。頭から靴底まで入る |
-| `in/face.png` 正面の頭 | 選ばれたアップから `crop.py` で切り出す。描き直さない |
+| Selected illustration | An exact front view. Ideally it includes a large chest-up close-up and a full-body standing pose side by side. If it only shows the full body, aim for at least 600 pixels of head height to keep the facial texture sharp. |
+| `in/front.png` | A vertical 1024×1536 full-body front view, from the top of the head to the soles. The character stands upright with arms hanging slightly away from their body and hands empty. |
+| `in/face.png` | Crop the selected close-up with `crop.py`. Preserve the original facial artwork. |
 
-横（`in/side.png`）と後ろ（`in/back.png`）は、段階2で作る。
+Stage 2 creates `in/side.png` and `in/back.png`.
 
-## 手順
+## Procedure
 
-1. もう絵があれば2へ。無ければ、候補を3〜4案作る。指示文の要点（どれも外さない）:
-   - 真正面、首も頭も傾けない、両目は同じ高さ、目は開けてこちらを見る、**口は閉じてほほえむ**
-   - 全身は、足を肩幅に開き、両腕を体から少し離して下ろし、手は空
-   - 光は平らで、強い影を付けない。背景は無地の薄いクリーム色だけ
-   - 描かない物: 文字、ロゴ、枠、小物、ほかの人物
-   - 服の部品は「どこに・いくつ・左右どちら」まで書く
-2. 本人に見せて、1つ選んでもらう。直しが入ったら作り直して、もう一度選んでもらう。
-3. 頭を切り出す: `$PY $S/tools/head/crop.py 選ばれた絵.png 左 上 一辺 $W/in/face.png`
-   - 目安（出力 1440 四方の中で）: 頭のてっぺんは上から3〜5%、あごは68%前後、**両目の真ん中が横の真ん中（720±10）**、両目の間隔は横幅の約2割。首・えり・肩の一部まで入れる。
-   - 測り方: 選ばれた絵を `$PY -I $S/tools/face/zoom.py 絵 左 上 幅 高さ 出力.png` で拡大し、髪のてっぺんの y、あごの線のいちばん下の y、左右の黒目それぞれの左右のはしを読む（はしの真ん中が、黒目の中心）。丸を自動で探す道具は、前髪やまつ毛にずれるので使わない。
-     一辺 = （あごの y − てっぺんの y）÷ 0.64、左 = 両目の真ん中の x − 一辺÷2、上 = てっぺんの y − 一辺×0.04。
-   - 絵の外にはみ出した分は、ふちを折り返して足す。上へ出しすぎると髪が写りこむ。横に隣の絵が入る時は、一辺を少し小さくする。切り出したら開いて見る。
-4. 正面の全身を `$W/in/front.png` に置く。選ばれた1枚に全身が入っていれば、その部分を切り出すだけ。切り出した所に、隣の絵の切れはしが残っていてもよい（段階2の `first.py` が消す）。
-5. 全身がどこにも無い時だけ、下の「正面」の指示文で1枚作り、本人に見せて選んでもらう。**頭でっかちになっていないかを測る**: 髪のてっぺんから靴底までを、髪のてっぺんからあごまでで割る。大人の体つきなら6〜7。5なら作り直す。
+1. If the user already has an illustration, go to step 2. Otherwise, create three or four candidates. Include all of these requirements in the prompt:
+   - Exact front view, head and neck upright, both eyes at the same height and looking at the viewer, gentle closed-mouth smile.
+   - For the full-body pose, feet shoulder-width apart, arms hanging slightly away from the torso, hands empty.
+   - Flat, even lighting with no strong shadows and a plain pale cream background.
+   - No text, logos, borders, props, or other people.
+   - Describe each clothing detail by position, count, and side.
+2. Show the candidates to the user and ask them to choose one. If the user requests a revision, make it and let them choose again.
+3. Crop the head: `$PY $S/tools/head/crop.py selected.png LEFT TOP SIZE $W/in/face.png`.
+   - In the 1440×1440 output, aim for the top of the hair at 3–5% of the image height and the chin around 68%. **The midpoint between the eyes should be horizontally centered at 720±10.** The distance between the eyes should be about 20% of the width. Include the neck, collar, and part of the shoulders.
+   - Measure the original with `$PY -I $S/tools/face/zoom.py IMAGE LEFT TOP WIDTH HEIGHT output.png`. Read the y coordinates of the highest hair point and lowest chin outline, and the left and right edges of each iris. The midpoint of each pair of iris edges is its center. Avoid automated circle detection because it can pick up bangs or lashes instead.
+     Set `SIZE = (chin_y - hair_top_y) / 0.64`, `LEFT = eye_midpoint_x - SIZE / 2`, and `TOP = hair_top_y - SIZE * 0.04`.
+   - Pixels outside the image are filled by reflection. If the crop extends too far upward, it may reflect the hair. If it includes part of an adjacent drawing, reduce the crop size slightly. Open the crop and inspect it.
+4. Put the full-body front view at `$W/in/front.png`. If the selected illustration contains it, crop that region. Stage 2's `first.py` can remove stray fragments from an adjacent drawing.
+5. If there is no full-body view, generate one with the front-view prompt below and have the user choose it. Check the proportions: divide the distance from the top of the hair to the soles by the distance from the top of the hair to the chin. Adult proportions should be six to seven heads tall. Regenerate a five-head-tall result.
 
-## 全身の絵の指示文（全身が無い時の「正面」と、動画を使えない時の予備）
+## Full-body generation prompts
 
-**真横と真後ろの指示文は、一周動画が使えない時だけの予備。** 動画から取るほうが、3枚の体つきがそろう。静止画で描かせるなら、参照を渡せる画像 AI を使う。顔のアップだけを渡して全身を描かせると、頭が大きいまま5頭身になった（割合を数字で書いても直らなかった）。
+Use the front-view prompt when there is no full-body reference. Use the side and back prompts **only when a turntable video is unavailable**. Video frames give more consistent proportions across the three views. For stills, use an image tool that accepts references. In testing, supplying only a close-up produced a figure five heads tall even when the prompt specified numerical proportions.
 
-`{ }` を埋めて、囲みの中だけを送る。服は絵を拡大して見て、「どこに・いくつ・左右どちら」まで書く。**向きごとに、見える物だけを書く**（前のボタンや結び目を、後ろの指示文に書かない。書くと後ろにも描かれる）。
+Fill in the braces and submit only the fenced text. Inspect the reference at full size and describe each clothing detail by position, count, and side. **Describe only what's visible from that angle.** Mentioning front buttons or a front knot in the back-view prompt can make them appear on the back.
 
-正面（参照: 選ばれた絵）
+Front (reference: the selected illustration)
 ```
 Draw one single full-body standing picture of the character in the attached picture. Draw only ONE figure, from the top of the head to the soles of the shoes, all inside the frame with a small margin. Do not draw a close-up.
 Same character, same face, same hair with the same bangs and parting, same outfit, same proportions. Exact front view, orthographic view, no perspective, standing perfectly upright, head and neck not tilted, both eyes at the same height, eyes open looking at the viewer, closed mouth with a gentle smile. Feet flat, about shoulder-width apart. Both arms straight down slightly away from the body, relaxed open hands with five fingers, hands empty.
-{正面から見える服の部品}
+{Clothing details visible from the front}
 Same soft outlines, same shading, flat even light, plain flat cream background, no floor shadow, no text, no logo, no frame, no props, no other people. 1024x1536.
 ```
 
-真横（参照: 正面の全身）
+Profile (reference: the full-body front view)
 ```
 Full side profile of the same character, showing her LEFT side, nose pointing to the LEFT edge of the picture. Same outfit, same proportions, same height in the frame. Orthographic view, no perspective, standing perfectly upright, both feet flat, one exactly behind the other, near arm hanging straight down at her side, relaxed open hand, hands empty. The front and back outlines of the torso, the hem and the heel and toe of the shoe are clearly visible.
-{横から見える服の部品}
+{Clothing details visible from the side}
 Same soft outlines, same shading, flat even light, plain flat cream background, no floor shadow, no text. 1024x1536.
 ```
 
-真後ろ（参照: 正面の全身）
+Back (reference: the full-body front view)
 ```
 Exact back view of the same character. Same outfit, same proportions, same height in the frame. Orthographic view, no perspective, standing perfectly upright, feet flat, the same stance as the front view, both arms straight down slightly away from the body, relaxed open hands, hands empty.
-{後ろから見える服の部品。エプロンなら: two narrow straps run straight down the back to the waist tie, no bow and no knot at the back, the apron is open at the back and the trousers show through the opening}
+{Clothing details visible from the back. Apron example: two narrow straps run straight down the back to the waist tie, no bow and no knot at the back, the apron is open at the back and the trousers show through the opening}
 Same soft outlines, same shading, flat even light, plain flat cream background, no floor shadow, no text. 1024x1536.
 ```
 
-指示文の中の `her` は、キャラクターに合わせて直す。
+Adjust the pronouns in the prompts to match the character.

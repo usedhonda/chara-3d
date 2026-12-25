@@ -49,7 +49,7 @@ def main(src, dst, maxt=150000, maxp=1024):
         for p in m['primitives']:
             P.append(dict(mi=mi, mat=p['material'], T=acc(p['indices']).reshape(-1, 3).astype('int64'), a={k: acc(i) for k, i in p['attributes'].items()}, m=[{k: acc(i) for k, i in t.items()} for t in p.get('targets', [])]))
     face = lambda p: bool(p['m']) or len(p['T']) < KEEP; cut = [p for p in P if not face(p)]; keep = sum(len(p['T']) for p in P if face(p))
-    if keep + sum(len(p['T']) for p in cut) > maxt: r = simplify(cut, maxt - keep); print(f"面を減らした: 形のずれ {r['error_mm']}mm まで")
+    if keep + sum(len(p['T']) for p in cut) > maxt: r = simplify(cut, maxt - keep); print(f"Simplified mesh: maximum shape error {r['error_mm']} mm")
     ibm = [acc(s['inverseBindMatrices']) for s in g['skins']]
     # 絵
     img = [cv2.imdecode(np.frombuffer(raw(i['bufferView']), 'u1'), -1) for i in g['images']]; new = []; tex = []; mats = g['materials']
@@ -79,7 +79,7 @@ def main(src, dst, maxt=150000, maxp=1024):
         if s == 0: new.append(fit(im)); [add(p, p['T'], len(new) - 1) for p in U]; continue
         who, W = r; sm = cv2.resize(im, tuple(int(v) for v in wh), interpolation=cv2.INTER_AREA) if s < 1 else im; base = len(new); o = 0
         for a, b in W: a, b = a.astype(int), b.astype(int); new.append(sm[a[1]:b[1], a[0]:b[0]])
-        print(f'絵 {w}×{h} → {s}倍、{len(W)}枚に分けた')
+        print(f'Texture {w}×{h} resized by {s}× and split into {len(W)} tiles')
         for p in U:
             q = who[o:o + len(p['T'])]; o += len(p['T'])
             for n, k in enumerate(np.unique(q)): a, b = W[k]; add(p, p['T'][q == k], base + int(k), (p['a']['TEXCOORD_0'] * wh - a) / (b - a), n)
@@ -87,7 +87,7 @@ def main(src, dst, maxt=150000, maxp=1024):
     vm = g['extensions']['VRMC_vrm']['meta']; th = vm.get('thumbnailImage'); smp = g['textures'][0].get('sampler', 0) if g.get('textures') else 0
     g['textures'] = [dict(source=i, sampler=smp) for i in range(len(new))]
     if th is not None: new.append(fit(img[th])); vm['thumbnailImage'] = len(new) - 1
-    # 書き出し
+    # Exported
     blob = bytearray(); g.update(materials=nm, bufferViews=[], accessors=[], images=[])
     def view(b, tg=None):
         while len(blob) % 4: blob.append(0)
@@ -115,16 +115,16 @@ def main(src, dst, maxt=150000, maxp=1024):
     g['buffers'] = [dict(byteLength=len(blob))]; j = json.dumps(g, ensure_ascii=False, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     with open(dst, 'wb') as f: f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(blob)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(blob), 0x004E4942) + blob)
     a, b = count(*load(src)), count(*load(dst)); mb = lambda f: os.path.getsize(f) / 1e6; bad = 0
-    print(f"面 {a['tris']:,} → {b['tris']:,}、ファイル {mb(src):.1f}MB → {mb(dst):.1f}MB、描く回数 {a['prims']} → {b['prims']}、骨 {b['bones']}")
-    for n, ok, v in ((f'面 {maxt:,} 以下', b['tris'] <= maxt, f"{b['tris']:,}"), (f'絵の一辺 {maxp} 以下', b['tex'] <= maxp, b['tex']), ('目の骨で視線が動く', b['eyes'] and b['look'] == 'bone', b['look']), ('表情がそろう', not b['miss'], 'なし: ' + '、'.join(b['miss']) if b['miss'] else 'そろっている')):
+    print(f"Triangles {a['tris']:,} → {b['tris']:,}, file {mb(src):.1f} MB → {mb(dst):.1f} MB, draw primitives {a['prims']} → {b['prims']}, bones {b['bones']}")
+    for n, ok, v in ((f'at most {maxt:,} triangles', b['tris'] <= maxt, f"{b['tris']:,}"), (f'texture side at most {maxp} px', b['tex'] <= maxp, b['tex']), ('eye bones support gaze tracking', b['eyes'] and b['look'] == 'bone', b['look']), ('required expressions are present', not b['miss'], 'Missing: ' + '、'.join(b['miss']) if b['miss'] else 'present')):
         bad += not ok; print('○' if ok else '×', n, f'（{v}）')
-    print('不合格' if bad else '合格'); return bad
+    print('FAIL' if bad else 'PASS'); return bad
 
 def compare(a, b):
     """同じ撮り方の2枚の絵。ふちの1画素のずれは数えない"""
-    A, B = cv2.imread(a), cv2.imread(b); assert A is not None and B is not None and A.shape == B.shape, '絵の大きさがちがう'; k = np.ones((3, 3), 'u1')
+    A, B = cv2.imread(a), cv2.imread(b); assert A is not None and B is not None and A.shape == B.shape, 'Image dimensions differ'; k = np.ones((3, 3), 'u1')
     d = np.maximum(np.maximum(A.astype(int) - cv2.dilate(B, k), cv2.erode(B, k).astype(int) - A), 0).max(2); m = float(np.abs(A.astype(int) - B).mean()); p = float((d > 24).mean() * 100); y, x = np.unravel_index(cv2.blur((d > 24).astype('f4'), (15, 15)).argmax(), d.shape)
-    ok = m < 1.5 and p < .15; print(f'{os.path.basename(b)}: 色の差の平均 {m:.2f}/255、目につく差 {p:.3f}%（いちばん多い所 x{x} y{y}）', '合格' if ok else '不合格'); return not ok
+    ok = m < 1.5 and p < .15; print(f'{os.path.basename(b)}: mean color difference {m:.2f}/255, noticeable difference in {p:.3f}% of pixels (worst region x{x} y{y})', 'PASS' if ok else 'FAIL'); return not ok
 
 if __name__ == '__main__':
     v = sys.argv[1:]

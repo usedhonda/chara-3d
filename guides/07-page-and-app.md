@@ -1,15 +1,15 @@
-# 7 見るページと、アプリへの受け渡し
+# 7. Viewer and app handoff
 
-## 回して見られるページ
+## Interactive viewer
 
 ```
 PY=$PY bash $S/tools/view/pack.sh $W/out/chara.vrm $W/out/config.json $W/out/chara.html $W/move/coffee.clip.json $W/move/carry.clip.json
-node $S/tools/view/page.mjs $W/out/chara.html $W/out/page 正面='play=0&t=9&a=0' 笑顔='face=笑顔&view=顔' カメラ='play=0&t=10&cam=1'
+node $S/tools/view/page.mjs $W/out/chara.html $W/out/page front='play=0&t=9&a=0' smile='face=Smile&view=Face' camera='play=0&t=10&cam=1'
 ```
 
-1つのファイルで、ネットにつながず開ける。動きを押すと、台本の `camera` のとおりにカメラが回りこむ。画面をドラッグすると、その場から手で回せる（「カメラワーク」のボタンで戻る）。2行目は、実際に開いて撮り、ページの中でエラーが出たら止まる。撮れた絵を開いて確かめる。
+The viewer is a single file that opens offline. Starting an animation runs the camera sequence defined in the script's `camera` section. Drag the view to take manual control and use the camera control to return to the scripted view. The second command opens the page and captures screenshots. It stops on page errors. Open the resulting images and inspect them.
 
-## アプリ用の軽い版
+## Lightweight app version
 
 ```
 $PY $S/tools/app/light.py $W/out/chara.vrm $W/out/chara-app.vrm
@@ -17,25 +17,24 @@ for v in chara chara-app; do for k in face pose half; do $PY $S/tools/body/shots
 for k in face pose half; do $PY $S/tools/app/light.py compare $W/out/chara-$k.jpg $W/out/chara-app-$k.jpg; done
 ```
 
-1行目は、面を15万以下、絵の一辺を1024以下にして、アプリの条件を ○× で出す（顔・目・口には触らない）。上限がちがうアプリなら、うしろに `面の上限 絵の上限` を書く。残りは、もとの版と見くらべる。どちらも「合格」なら渡す。×が出たら、数字を変えずに、出力を付けて止まる。
+The first command limits the mesh to 150,000 triangles and each texture side to 1,024 pixels. It reports whether the output meets the app limits and leaves the face, eyes, and mouth intact. If the target app has different limits, append the triangle limit and texture limit in that order. The remaining commands compare the result with the full version. Deliver when both the limits and visual comparison pass. If any check fails, attach its output and stop with the original limits in place.
 
-## アプリの条件表（段階0で埋める）
+## App requirements table
 
-作る前に、使う先のアプリに合わせて埋める。使う先が決まっていなければ、空のままでよい（あとで決まった時に埋める）。
+Complete this table during stage 0, before building. If the app is unknown, fill it in once the target is chosen.
 
-| 条件 | このスキルのできあがり | 聞き忘れると起きること | アプリの条件 |
+| Requirement | Skill output | What can go wrong | Target app requirement |
 |---|---|---|---|
-| 形式 | VRM 1.0。もとの版と、軽い版 | 読みこめない | |
-| 視線を動かすのは、骨か表情か | 目の骨（leftEye, rightEye） | 目が動かない | |
-| 表情の名前 | VRM の決まった名前（happy, blink, blinkLeft, blinkRight, aa, ih, ou, ee, oh ほか）と、足した名前（laugh 口を開けた笑顔、joy 目を閉じた笑顔） | まゆや笑顔が出ない | |
-| 笑顔を使う強さ | happy は目を開けたまま。どの強さでも自然 | 目を閉じる笑顔を半分の強さで使うと、半目のにやけ顔になる | |
-| 左右のウィンク | 左右で別の形 | 同じ形だと、片目を閉じられないモデルと見なされ、両目が閉じる | |
-| 照明 | 影を付けない（絵の色のまま） | 舞台の光で色が変わらない。効かせすぎると、顔が白く抜ける | |
-| 面の数 | もとの版 約24万、軽い版 15万以下 | 重くて、動きが引っかかる | |
-| 絵の大きさ | もとの版 一辺4848まで、軽い版 1024以下 | アプリが勝手に縮めて、ぼける | |
-| ファイルの重さ | もとの版 21MB前後、軽い版 17MB前後 | 読みこみが遅い | |
-| いちばん急な動き | 髪だけがゆれる | 頭が急に沈む所で、髪が裏返る | |
-| 背の高さと、手が届く必要のある物 | 段階5の `height_m` で決めた背 | 手が操作に届かない。並んだ時に大きさが変 | |
+| Format | VRM 1.0, full and lightweight versions | Import fails | |
+| Eye control through bones or expressions | Eye bones (`leftEye`, `rightEye`) | Eyes stay fixed | |
+| Expression names | Standard VRM names (`happy`, `blink`, `blinkLeft`, `blinkRight`, `aa`, `ih`, `ou`, `ee`, `oh`, and others) and custom names (`laugh` for an open-mouth smile, `joy` for a closed-eye smile) | Brows or smiles do not appear | |
+| Smile weight | `happy` keeps the eyes open and works at intermediate weights | A closed-eye smile at half strength can look like a squinting smirk | |
+| Left and right winks | Separate shapes for each side | Identical shapes may be treated as a full blink | |
+| Lighting | Unlit appearance preserves the illustration's colors | A lit material can shift the colors or wash out the face under strong light | |
+| Triangle count | Full version about 240,000 and lightweight version up to 150,000 | Playback stutters | |
+| Texture size | Full version up to 4,848 pixels per side and lightweight version up to 1,024 | App resampling can make textures blurry | |
+| File size | Full version about 21 MB and lightweight version about 17 MB | Slow loading | |
+| Fastest movement | Hair is the only part with secondary dynamics | Hair may flip on sudden head drops | |
+| Character height and objects that must be reachable | Height from `height_m` in stage 5 | Hands cannot reach controls or characters look out of scale side by side | |
 
-アプリで確かめる: 視線が左右に動く／まばたき／ウィンクが片目だけ／口／いちばん急な動きで髪が裏返らない。
-
+Check in the target app that the gaze moves left and right, blinks work, each wink closes only one eye, the mouth moves, and hair stays in place during the fastest motion.

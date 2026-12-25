@@ -8,7 +8,7 @@ def read(f):
         ok, i = c.read()
         if not ok: break
         o.append(i)
-    if not o: raise SystemExit('動画が読めない: ' + f)
+    if not o: raise SystemExit('Cannot read video: ' + f)
     return np.array(o), fps
 
 def masks(F, thr=18):
@@ -32,7 +32,7 @@ def tracks(G, M, every=6, reach=72, n=600):  # 前へ追って、後ろへ戻っ
         L = np.isfinite(T[..., 0]).sum(0); out += [(s, T[:l, j].astype(float)) for j, l in enumerate(L) if l >= 10]
     return out
 
-def rigid(X, it=30, hub=.5):  # X = 点×コマ の横位置。横ずれと回転だけで説明する。返すのは、点ごとのずれ、コマごとの角度、点の位置 (横, 奥行き)、長さ一定の条件からのずれ
+def rigid(X, it=30, hub=.5):  # X = 点×コマ の横位置。horizontal offsetと回転だけで説明する。返すのは、点ごとのずれ、コマごとの角度、点の位置 (横, 奥行き)、長さ一定の条件からのずれ
     w = np.ones(len(X))
     for _ in range(it): m = np.average(X, axis=0, weights=w); U, S, V = np.linalg.svd((X - m) * np.sqrt(w)[:, None], full_matrices=False); B = V[:2]; r = np.sqrt((((X - m) - (X - m) @ B.T @ B) ** 2).mean(1)); w = 1 / np.maximum(1, r / hub) ** 2
     M = B.T; A = np.c_[M[:, 0] ** 2, 2 * M[:, 0] * M[:, 1], M[:, 1] ** 2]; q = np.linalg.lstsq(A, np.ones(len(M)), rcond=None)[0]; C = np.array([[q[0], q[1]], [q[1], q[2]]])
@@ -105,7 +105,7 @@ def fake(case, N=145, S=640):  # 確かめ用: 髪の土台の面に細い線の
 
 if __name__ == '__main__':
     if sys.argv[1] == '--test':
-        for c in sys.argv[2:] or ['rigid', 'speed', 'sway', 'slide']: o, d = analyse(fake(c)); n = np.arange(145); e = d['dg'] - 360 * n / 144 - (6 * np.sin(np.radians(5 * n)) if c == 'speed' else 0); print(c, json.dumps({k: o[k] for k in ('tracks', 'rigid_px', 'turn_from_pattern', 'speed_deg_per_s', 'mirror')}), '角度の誤差 最大', round(float(np.abs(e).max()), 2), flush=True)
+        for c in sys.argv[2:] or ['rigid', 'speed', 'sway', 'slide']: o, d = analyse(fake(c)); n = np.arange(145); e = d['dg'] - 360 * n / 144 - (6 * np.sin(np.radians(5 * n)) if c == 'speed' else 0); print(c, json.dumps({k: o[k] for k in ('tracks', 'rigid_px', 'turn_from_pattern', 'speed_deg_per_s', 'mirror')}), 'maximum angle error', round(float(np.abs(e).max()), 2), flush=True)
     else:
         F, fps = read(sys.argv[1]); O = sys.argv[2]; os.makedirs(O, exist_ok=True); pin = {float(s.split('=')[0]): s.split('=', 1)[1] for s in sys.argv[3:] if s[0] != '@'}; kn = {min(int(round(float(s[1:].split('=')[0]) * fps)), len(F) - 1): float(s.split('=')[1]) for s in sys.argv[3:] if s[0] == '@'}
         o, d = analyse(F, fps, pin, kn or None); json.dump(o, open(O + '/turn.json', 'w'), ensure_ascii=False, indent=1); sheet(F, d['dg'], O + '/turn.jpg'); np.savez_compressed(O + '/angles.npz', dg=d['dg']); print(json.dumps(o, ensure_ascii=False))

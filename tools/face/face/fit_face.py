@@ -1,4 +1,4 @@
-# 一周動画から顔の立体を読む（2）: 輪郭から出した面の点と、追った点の奥行きに合う、なめらかな左右対称の面。使い方: fit_face.py 読み取り.npz 設定.json 出力.npz
+# 一周動画から顔の立体を読む（2）: 輪郭から出した面の点と、tracked pointsの奥行きに合う、なめらかな左右対称の面。使い方: fit_face.py 読み取り.npz 設定.json 出力.npz
 import sys,os,json; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H+'/../lib')
 import cv2,numpy as np,scipy.sparse as sp; from scipy.sparse.linalg import spsolve; from draw import View,grid
 def angle(d):  # 顔だけの角度。横顔の近くは、鼻先がいちばん出るコマを90度に合わせる
@@ -27,7 +27,7 @@ def track_points(d,f,least=26,worst=.8):
         if sp_<30: continue
         r.append((x,q[:,1].mean(),z,d['fR'][j],sp_))
     return np.array(r)
-def mark_points(d,f,cfg):  # 目印（黒目・鼻・口の端・目の端など）を正面から左右へ追い、奥行き Z を出す。左右で対になる物はならす。返す: 名前 → (X,Y,Z)
+def mark_points(d,f,cfg):  # 目印（iris・鼻・口の端・目の端など）を正面から左右へ追い、奥行き Z を出す。左右で対になる物はならす。返す: 名前 → (X,Y,Z)
     sys.path.insert(0,H+'/../check'); import relief,turn; F,_=turn.read(cfg['video']); F=F[:-1]; nm=list(cfg['marks']); p=np.array([cfg['marks'][n] for n in nm],float); T=relief.nose_views(relief.follow(F,d['a'],p),nm.index('nose'),d['a'],cfg); c=float(d['c']); o={}
     lo=min([abs(d['a'][int(v[0])]) for v in cfg['nose_views']])-1 if cfg.get('nose_views') else 8; kk=[i for i in T if 8<=abs(f[i])<=50]
     for j,n in enumerate(nm):
@@ -40,10 +40,10 @@ def mark_points(d,f,cfg):  # 目印（黒目・鼻・口の端・目の端など
     if 'nose' in o: o['nose'][0]=cfg['xc']   # 鼻の印は少し横に描いてあるが、立体では鼻すじの真ん中の高さとして使う
     return o
 def nose_shift(cp,sil,mk,cfg,Yg):  # ななめの絵の鼻は、横顔の鼻先より少し前にある。その差の一部だけ、鼻すじ全体をなめらかに前へ出す（一点だけ引くとトゲになる）
-    x,yn,z=mk.pop('nose'); a,b,c_=cfg['nose_span']; q=(np.abs(cp[:,0]-cfg['xc'])<25)&(np.abs(cp[:,1]-yn)<8); zp=np.percentile(cp[q,2],8); dz=(z-zp)*cfg.get('nose_take',.6); win=lambda y: np.where(y<yn,np.clip((y-a)/(yn-a),0,1),np.clip((c_-y)/(c_-b),0,1)); sm=lambda t:t*t*(3-2*t); print('鼻先: 横顔',round(zp,1),'ななめの印',round(z,1),'→ 前へ',round(dz,1))
+    x,yn,z=mk.pop('nose'); a,b,c_=cfg['nose_span']; q=(np.abs(cp[:,0]-cfg['xc'])<25)&(np.abs(cp[:,1]-yn)<8); zp=np.percentile(cp[q,2],8); dz=(z-zp)*cfg.get('nose_take',.6); win=lambda y: np.where(y<yn,np.clip((y-a)/(yn-a),0,1),np.clip((c_-y)/(c_-b),0,1)); sm=lambda t:t*t*(3-2*t); print('nose tip: profile',round(zp,1),'oblique landmarks',round(z,1),'→ forward',round(dz,1))
     cp=cp.copy(); n=np.abs(cp[:,0]-cfg['xc'])<30; cp[n,2]+=dz*sm(win(cp[n,1])); return cp,[(t,k,u+(dz*np.sin(t)*float(sm(win(Yg[k]))) if abs(np.degrees(t))>62 else 0)) for t,k,u in sil]
 def fit(cp,tp,cfg,sil=None,mk=None):
-    """r = 土台(角度, 高さ) + 鼻の高さ(高さ) × 細い山(角度)。左右対称。cp = 輪郭から出した点、tp = 追った点、sil = [(角度rad, 高さの番号, 輪郭 u)]"""
+    """r = 土台(角度, 高さ) + 鼻の高さ(高さ) × 細い山(角度)。左右対称。cp = 輪郭から出した点、tp = tracked points、sil = [(角度rad, 高さの番号, 輪郭 u)]"""
     Xc,Z0=cfg['xc'],cfg['z0']; Y=np.arange(*cfg['grid_y']); PH=np.r_[np.arange(0,16,1.5),np.arange(16,60,3),np.arange(60,cfg.get('phi_max',100)+1,4)]; n,m=len(Y),len(PH); K=n*m; idx=lambda i,j:i*m+j
     nw=np.interp(Y,*zip(*cfg['nose_w'])); bump=lambda x,i:np.where(np.abs(x)<nw[i],(1-(x/nw[i])**2)**2,0.)      # 鼻の山: 高さごとの半分の幅（画素）
     def rows(X,y,Z):
@@ -92,13 +92,13 @@ def sil_rows(d,f,Y,cfg):  # コマごとの輪郭を、面の高さの刻みで�
     return o
 def silhouette(P,a): r=np.radians(a); u=P[...,0]*np.cos(r)+P[...,2]*np.sin(r); return u.min(1) if a>0 else u.max(1)
 if __name__=='__main__':
-    d=dict(np.load(sys.argv[1])); cfg=json.load(open(sys.argv[2])); f=angle(d); cp=contour_points(d,f,np.arange(*cfg['contour_y'])); tp=track_points(d,f); Yg=np.arange(*cfg['grid_y']); mk=mark_points(d,f,cfg) if 'marks' in cfg else {}; print('目印の奥行き',{k_:round(float(v_[2]),1) for k_,v_ in mk.items()}); sil=sil_rows(d,f,Yg,cfg)
+    d=dict(np.load(sys.argv[1])); cfg=json.load(open(sys.argv[2])); f=angle(d); cp=contour_points(d,f,np.arange(*cfg['contour_y'])); tp=track_points(d,f); Yg=np.arange(*cfg['grid_y']); mk=mark_points(d,f,cfg) if 'marks' in cfg else {}; print('landmark depth',{k_:round(float(v_[2]),1) for k_,v_ in mk.items()}); sil=sil_rows(d,f,Yg,cfg)
     if 'nose' in mk: cp,sil=nose_shift(cp,sil,mk,cfg,Yg)
     Y,ph,P,g=fit(cp,tp,cfg,sil,np.array(list(mk.values())) if mk else None); np.savez_compressed(sys.argv[3],P=P,Y=Y,ph=ph,cp=cp,tp=tp,f=f)
     e={}
     for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90):
         i=int(np.argmin(np.abs(f-v))); s=silhouette(P,f[i]); c=np.array([np.nanmedian(np.r_[np.nan,d['C'][i][np.abs(d['Y']-y)<=1]]) if np.isfinite(d['C'][i][np.abs(d['Y']-y)<=1]).any() else np.nan for y in Y]); k=np.isfinite(c)&(Y>=cfg['contour_y'][0])&(Y<cfg['contour_y'][1]); q=(s-c)[k]; e[v]=(round(float(np.abs(q).mean()),1),round(float(np.abs(q).max()),1),int(Y[k][np.abs(q).argmax()]))
-    print('輪郭の点',len(cp),'追った点',len(tp),'| 輪郭のずれ（平均, 最大, その高さ）画素',e)
+    print('silhouette points',len(cp),'tracked points',len(tp),'| silhouette error (mean, max, height of max), in pixels',e)
     T=grid(len(Y),len(ph)); V=P.reshape(-1,3); t=[]; k=1.6; y0=Y[0]-10; h=int((Y[-1]-Y[0]+20)*k)
     for a in (0,30,45,60,90,-45): vw=View(V,T,a,-190 if a==0 else (-300 if a>0 else -80),y0,k,h,int(380*k)); im=vw.grey(); cv2.putText(im,str(a),(8,26),0,.8,(0,0,200),2); t.append(im)
     # 横の切り口

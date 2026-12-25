@@ -12,4 +12,4 @@ P
 "$P" -I "$T/face/fit_face.py" "$O/read.npz" "$O/one.json" "$O/fit1.npz"
 "$P" -I "$T/face/trace.py" "$O/read.npz" "$O/fit1.npz" "$O/two.json" "$O/read2.npz"
 "$P" -I "$T/face/fit2.py" "$O/read2.npz" "$O/fit1.npz" "$O/two.json" "$O/face.npz"
-echo '=== 検査'; "$P" -I "$T/check/relief.py" "$O/read2.npz" "$O/face.npz" "$O/two.json" "$O/relief.jpg"
+echo '=== Checks'; "$P" -I "$T/check/relief.py" "$O/read2.npz" "$O/face.npz" "$O/two.json" "$O/relief.jpg"

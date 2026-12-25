@@ -24,7 +24,7 @@ class Hand:
         def acc(i): a = g['accessors'][i]; v = g['bufferViews'][a['bufferView']]; k = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)[a['type']]; d = np.dtype(CT[a['componentType']]); return np.ndarray((a['count'], k), d, B, v.get('byteOffset', 0) + a.get('byteOffset', 0), (v.get('byteStride') or d.itemsize * k, d.itemsize)).astype(float)
         def world(i): a = N[i]; M = np.eye(4); M[:3, :3] = R.from_quat(a.get('rotation', [0, 0, 0, 1])).as_matrix() * np.array(a.get('scale', [1, 1, 1]), float); M[:3, 3] = a.get('translation', [0, 0, 0]); return world(up[i]) @ M if i in up else M
         name = {v['node']: k for k, v in H.items()}; V, W = [], []
-        for nd in N:   # 重みのある網を、Tの形に直した点の集まりにする。外の線（裏返しの殻）は太さが違うので使わない
+        for nd in N:   # 重みのある網を、T-poseに直した点の集まりにする。外の線（裏返しの殻）は太さが違うので使わない
             if 'mesh' not in nd or 'skin' not in nd: continue
             k = g['skins'][nd['skin']]; I = acc(k['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); M = np.array([world(j) for j in k['joints']]) @ I; nm = np.array([name.get(j, '') for j in k['joints']])
             for p in g['meshes'][nd['mesh']]['primitives']:
@@ -142,7 +142,7 @@ class Lid:
     def __init__(s, r, y): s.r, s.y = r, y
     def d(s, P): q = np.stack([np.hypot(P[:, 0], P[:, 2]) - s.r, s.y - P[:, 1]], 1); return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0)
 class Grid:
-    """持つ所のまわりの、表面までの距離を 5mm の升目に書き出したもの。さがす時はこれを使い、決める時は元の形で計り直す"""
+    """持つ所のまわりの、表面までの距離を 5mm の升目にExportedたもの。さがす時はこれを使い、決める時は元の形で計り直す"""
     def __init__(s, f, at, half=.115, h=.005): s.lo, s.h = at - half, h; x = np.arange(0, 2 * half + h / 2, h); m = len(x); P = np.stack(np.meshgrid(x, x, x, indexing='ij'), -1).reshape(-1, 3) + s.lo; s.v = np.concatenate([f(p) for p in np.array_split(P, 16)]).reshape(m, m, m)
     def d(s, P): from scipy.ndimage import map_coordinates; return map_coordinates(s.v, ((P - s.lo) / s.h).T, order=1, mode='nearest')
 class Plane:
@@ -159,5 +159,5 @@ def comfort(sd, Qh, inf):
 if __name__ == '__main__':
     import sys; from skel import Skel
     h = Hand(sys.argv[1], Skel(sys.argv[1]))
-    for f in FING + ('Thumb',): print(f, '節', np.round(h.J[f] * 1000, 1).tolist(), '太さ', np.round(h.r[f] * 1000, 1).tolist())
-    print('手のひら（手首から, 中心の高さ, 中心の横, 半分の厚み, 半分の幅）'); print(np.round(h.slab * 1000, 1))
+    for f in FING + ('Thumb',): print(f, 'joints', np.round(h.J[f] * 1000, 1).tolist(), 'radius', np.round(h.r[f] * 1000, 1).tolist())
+    print('Palm (distance from wrist, center height, center offset, half thickness, half width)'); print(np.round(h.slab * 1000, 1))

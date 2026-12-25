@@ -15,10 +15,10 @@ def main(front, side, back, W):
         if n == 'side': c = np.mean([(r := np.flatnonzero(m[at(v)]))[[0, -1]].mean() for v in range(1395, 1415, 4)]); x0 = Z0   # 足首の真ん中を、奥行き 0 とする
         else: c = np.median([np.flatnonzero(m[at(v)])[[0, -1]].mean() for v in list(range(60, 200, 10)) + list(range(1000, 1400, 20))]); x0 = CX
         M = np.array([[s, 0, x0 - c * s], [0, s, TOP - y[0] * s]]); b = cv2.warpAffine(a, M, (1024, 1536), flags=cv2.INTER_AREA if s < .7 else cv2.INTER_LANCZOS4, borderValue=[float(v) for v in bg]); cv2.imwrite(f'{W}/{n}.png', b); m, _ = mask(b); O[n] = dict(scale=round(float(s), 4), bg=[float(v) for v in bg]); I.append(b)
-        if y[0] < 3 or y[-1] > len(a) - 4: ok = False; print(f'不合格: {n} の絵で、頭か足が切れている')
+        if y[0] < 3 or y[-1] > len(a) - 4: ok = False; print(f'FAIL: {n} reference crops the head or feet')
     # 高さの割合が合っているか: 横に張り出す線（すそ・腰ひも・靴）が出る高さを比べる
     g = {n: cv2.GaussianBlur(np.abs(cv2.Sobel(cv2.cvtColor(i, cv2.COLOR_BGR2GRAY).astype('float32'), cv2.CV_32F, 0, 1))[:, 380:640].mean(1)[None], (0, 0), 3)[0] for n, i in zip(('front', 'side', 'back'), I)}
     for n in ('side', 'back'):
-        best = max(range(-40, 41), key=lambda d: float(np.corrcoef(g['front'][300:1440], g[n][300 + d:1440 + d])[0, 1])); O[n]['shift'] = best; print(f'{n}: 正面との高さのずれ {best} 画素', '合格' if abs(best) <= 14 else '不合格（14以下にする。絵を作り直す）'); ok &= abs(best) <= 14
-    cv2.imwrite(W + '/prep.jpg', np.hstack(I)); json.dump(O, open(W + '/size.json', 'w'), indent=1); print('合格' if ok else '不合格'); return ok
+        best = max(range(-40, 41), key=lambda d: float(np.corrcoef(g['front'][300:1440], g[n][300 + d:1440 + d])[0, 1])); O[n]['shift'] = best; print(f'{n}: height difference from front reference {best} px', 'PASS' if abs(best) <= 14 else 'FAIL (regenerate the reference to get 14 px or less)'); ok &= abs(best) <= 14
+    cv2.imwrite(W + '/prep.jpg', np.hstack(I)); json.dump(O, open(W + '/size.json', 'w'), indent=1); print('PASS' if ok else 'FAIL'); return ok
 if __name__ == '__main__': sys.exit(0 if main(*sys.argv[1:5]) else 1)

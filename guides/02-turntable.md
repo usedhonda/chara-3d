@@ -1,52 +1,54 @@
-# 2 一周動画
+# 2. Generate the turntable videos
 
-目的: 台の上で1回転する12秒の動画を2本用意する。**頭の動画**（`in/face.png` から）は顔と髪の奥行きに、**全身の動画**（`in/front.png` から）は体の横と後ろに使う。
+Prepare two 12-second videos, each showing one full revolution. The **head video** (from `in/face.png`) provides depth for the face and hair. The **full-body video** (from `in/front.png`) provides side and back views of the body.
 
-動画を作るサービスは決めない。**無料の範囲で足りる**（Meta の Muse の無料プランで、正面の絵1枚だけから2本とも検査に合格した。2026年12月）。絵を外のサービスへ送るので、始める前に本人の了承をもらい、学習に使わせる設定も見せる。
+Any suitable image-to-video service can work. In December 2026, both videos passed using the free plan of Meta's Muse and one front-facing illustration. Get the user's permission before sending their artwork to an external service and show them the service's model-training settings.
 
-動画は形を知るために使う。顔の色と線は、選ばれた正面の絵から取る。**サービスに頼むのは動画だけ。横や後ろの静止画を描かせない**（体つきが崩れる）。
+Use the video for shape. The selected front-facing illustration supplies the facial lines and colors. Ask the video service for videos only. Independently generated side and back stills can change the body proportions.
 
-## A 頭の動画
+## A. Head video
 
-1. `in/face.png` だけを添えて、下の指示文を1回送る。{ } の中は見本の言葉なので、自分のキャラクターの髪と服に書きかえ、波かっこを消す。
-2. できた動画を `$W/in/turn.mp4` に置く。音は要らない。正方形で720画素以上。
-3. 検査: `$PY $S/tools/lib/turn.py $W/in/turn.mp4 $W/turn @0=0 @3=90 @6=180 @9=270 @12=360`（12秒でないときは、`@秒=角度` を長さに合わせる）
-4. 最後の行が「合格」なら、`$W/turn/turn.jpg` を開いて見る。
-   - 目を閉じたコマがない
-   - 3秒で鼻が画面の左、6秒で真後ろ、9秒で鼻が画面の右。逆なら、動画を左右ではなく時間の向きで直す（`ffmpeg -i 元.mp4 -vf reverse -an 出力.mp4`）
-   - 始めと終わりが同じ形。髪の長さが途中で変わらない
+1. Attach only `in/face.png`. Submit the head prompt below once, replacing the examples in braces with the character's own clothing and hair and removing the braces.
+2. Save the result as `$W/in/turn.mp4`. Use a square video at least 720 pixels across. Audio is unnecessary.
+3. Run `$PY $S/tools/lib/turn.py $W/in/turn.mp4 $W/turn @0=0 @3=90 @6=180 @9=270 @12=360`. For other durations, adjust the `@SECONDS=ANGLE` timestamps.
+4. If the final line reports a pass, open `$W/turn/turn.jpg` and check:
+   - No eyes close in any frame.
+   - At 3 seconds the nose points left on screen, at 6 seconds the head faces straight back, and at 9 seconds the nose points right. For the opposite rotation, reverse the video in time with `ffmpeg -i input.mp4 -vf reverse -an output.mp4`.
+   - The first and last frames have the same shape, and the hair length stays constant.
 
-## 不合格のとき
+## If validation fails
 
-| 症状 | すること |
+| Symptom | Action |
 |---|---|
-| まばたき、口が動く | 指示文の「painted statue」「no blink」が入っているかを見て、作り直す |
-| 回る角度が足りない、途中で止まる | 秒ごとの向きの行が入っているかを見て、作り直す |
-| 点のずれが大きい | 髪がゆれている。「carved solid block」「No wind」を確かめて作り直す |
-| 最初のコマが絵と違う | 「first frame」として渡せていない。サービスの「画像から動画」を使う |
+| Blinking or moving lips | Verify the prompt includes “painted statue” and “no blink”, then regenerate. |
+| Incomplete turn or a pause | Verify the prompt includes the orientation at each timestamp, then regenerate. |
+| Large landmark drift | Look for swaying hair. Verify “carved solid block” and “No wind” in the prompt, then regenerate. |
+| First frame differs from the artwork | The service did not receive the image as the first frame. Use its image-to-video mode. |
 
-色がわずかに変わるのは、直さない。色は動画ではなく、選ばれた絵から取る。
-作り直しは3回まで。だめなら、別のサービスに変えるかを本人に聞く。
+Leave minor color changes alone. Take colors from the selected illustration. Limit retries to three, then ask the user whether to try a different service.
 
-## B 全身の動画
+## B. Full-body video
 
-1. 最初のコマを作る: `$PY $S/tools/body/first.py $W/in/front.png $W/in/body-first.png`（切れはしを消し、縦長 9:16 の真ん中に置く。人物は描き直さない）
-2. `body-first.png` だけを添えて、下の「全身の指示文」を1回送る。できた動画を `$W/in/body.mp4` に置く。720×1280 で足りる。
-3. 検査: `$PY $S/tools/lib/turn.py $W/in/body.mp4 $W/body-turn @0=0 @3=90 @6=180 @9=270 @12=360`。「合格」なら `body-turn/turn.jpg` を開いて見る。頭の動画と同じ所に加えて、足ぶみしていないか、腕の開きが変わらないか、頭の大きさが最初のコマと同じか。
-4. 横と後ろを取り出す。真横（手前と奥の足が重なるコマ）と真後ろは、道具が選ぶ:
-```
-$PY $S/tools/body/sides.py $W/in/body.mp4 $W/in
-$PY $S/tools/body/prep.py $W/in/front.png $W/in/side.png $W/in/back.png $W/body
-```
-5. 「合格」なら `$W/body/prep.jpg` を開き、服の部品が3枚で同じか、横の絵の鼻が左を向いているかを見る。不合格は、高さの割合が正面とちがう。`sides.py` の最後に、横と後ろの秒を書いて（例 `3.3 6.2`）0.1秒ずつ変え、だめなら動画を作り直す。奥の足が少し上に見えるのは直さない（段階5の道具が見分ける）。
+1. Prepare the first frame: `$PY $S/tools/body/first.py $W/in/front.png $W/in/body-first.png`. This removes adjacent fragments and centers the original figure in a portrait 9:16 frame.
+2. Attach only `body-first.png` and submit the full-body prompt below once. Save the video as `$W/in/body.mp4`. 720×1280 is sufficient.
+3. Validate with `$PY $S/tools/lib/turn.py $W/in/body.mp4 $W/body-turn @0=0 @3=90 @6=180 @9=270 @12=360`. If it passes, inspect `$W/body-turn/turn.jpg`. In addition to the head-video checks, verify that the feet stay still, the arm angles stay constant, and the head remains the same size as in the first frame.
+4. Extract the side and back views. The tool selects a true profile with near and far feet overlapping and a true rear view.
 
-### 左右で違う服
+   ```sh
+   $PY $S/tools/body/sides.py $W/in/body.mp4 $W/in
+   $PY $S/tools/body/prep.py $W/in/front.png $W/in/side.png $W/in/back.png $W/body
+   ```
+5. If validation passes, open `$W/body/prep.jpg` and check that all three images have the same clothing details and that the nose points left in the profile. Failure indicates that the height proportions differ from the front view. Append the side and rear timestamps to the `sides.py` command (for example, `3.3 6.2`), adjust in 0.1-second increments, and regenerate the video if that still fails. A slightly raised far foot can be left alone because stage 5 detects it.
 
-飾りや帯が片側にだけある服は、**どちら側にあり、何秒から何秒まで見えるか**を、1つずつ書く。書かないと、両側に付くか、途中で消える。例: `The red sash hangs only on her left hip: visible from 0 s to 5 s, hidden behind the body from 7 s to 11 s.` 途中のコマを固定できるサービスなら、全身の動画だけは、横・後ろの絵を3・6・9秒に渡してもよい。**頭の動画は、途中を固定しない**（1枚ずつ描いた絵は立体として少しずつ食い違い、固定した所で形が跳ねる）。
+### Asymmetric outfits
 
-同時に2本頼むと止まるサービスがある。1本ずつ頼む。
+For a sash or accessory on only one side, specify which side and the times when each item is visible. Otherwise the service may duplicate it or drop it mid-turn. For example: `The red sash hangs only on her left hip: visible from 0 s to 5 s, hidden behind the body from 7 s to 11 s.`
 
-## 頭の指示文
+If the service accepts keyframes, you can supply side and rear stills at 3, 6, and 9 seconds for the full-body video only. Avoid locking intermediate frames in the head video because individually generated views can disagree in 3D and cause an abrupt change in shape.
+
+Request one clip at a time. Some services stall when asked to make both together.
+
+## Head prompt
 
 ```
 Make exactly one video from the attached picture. Use the attached picture itself as the first frame. Do not redraw or restyle it, and do not make any still images.
@@ -63,7 +65,7 @@ Same outlines, same shading, same colours, flat even light that never changes, n
 After the video is made, stop. Do not make a second one, do not buy or upgrade anything, and do not send it anywhere else.
 ```
 
-## 全身の指示文
+## Full-body prompt
 
 ```
 Make exactly one video from the attached picture. Use the attached picture itself as the first frame. Do not redraw or restyle it, and do not make any still images.

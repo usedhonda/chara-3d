@@ -30,5 +30,5 @@ def write(sk, c, dst):
 def main(vrm, src, out):
     sk = Skel(vrm); os.makedirs(out, exist_ok=True); F = sorted(glob.glob(src + '/*.clip.json')) if os.path.isdir(src) else [src]
     for f in F: write(sk, json.load(open(f)), f'{out}/{os.path.basename(f).replace(".clip.json", "")}.vrma')
-    print('書いた', len(F), '本', out)
+    print('Wrote', len(F), 'files', out)
 if __name__ == '__main__': main(*sys.argv[1:4])

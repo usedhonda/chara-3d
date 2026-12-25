@@ -1,46 +1,52 @@
-# 依頼文のひな形
+# Brief templates
 
-指揮するモデルが、作る係・見る係へ渡す文。{ } を埋めて、そのまま送る。**説明を足しすぎない。** 位置を読むだけの作業は、短い指示のほうが正確だった。詳しく書くのは、間違える理由がある所だけ。言葉は `glossary.md` の用語を使い、数字と合格の線を付ける。
+The lead model fills in the placeholders and sends the brief to the worker or reviewer. Keep it short. Landmark placement was more accurate with compact instructions. Add detail when it addresses a known error. Use the terms in `glossary.md` and include numerical targets and acceptance criteria.
 
-## 作る係（下位モデル。1段階に1人、または続けて最後まで）
+## Build brief
 
-```
-{キャラクターの名前}の3Dの、段階{番号}「{名前}」を作ってください。
-手順書: {$S}/guides/{番号と名前}.md を最初に全部読み、番号の順に進めてください。
-記号: S={スキルの場所}  W={作業フォルダー}  PY={使うPython}
-入力: {前の段階で合格した物の場所}
-書いてよい場所: {手順書に書いてある場所だけ}。道具と手順書は直さない。ほかのフォルダーは見ない。git、サブエージェント、外部サービスは使わない。
-終わり: 手順書の検査が全部「合格」になったら、そこで止まる。合格のあとに良くしようとしない。
-やり直し: 手順書の回数まで。時間は{30}分まで。だめなら、測った数字と絵の場所、原因の見立てを付けて止まる。
-報告: 手順書の「報告」の形。うまくいかなかった所と、手順書で分かりにくかった所も1行ずつ書く。
-```
+Use a worker model for a single stage or for consecutive stages through delivery.
 
-## 直しを頼む
-
-`glossary.md` の「直しの頼み方」の形で書く。1回に1か所。見えた物は、下の「見る係」の言葉ではなく、秒・向き・部品の名前に言いかえて渡す。
-
-## 手順書にない仕事を頼む（新しい動き、カメラワークなど）
-
-```
-{何を}を作ってください。{何のために、だれが見るか}
-形: {ファイルの形と欄の意味。手順書の節の名前}
-条件（用語と数字）: {glossary.md から3〜5行}
-検査: {命令}。「合格」になったら止まる。
-書いてよい場所: {場所}
+```text
+Build stage {number}, "{title}", for the 3D character {character name}.
+Guide: read all of {$S}/guides/{number and name}.md first and follow its steps in order.
+Paths: S={skill directory} W={working directory} PY={Python executable}
+Inputs: {paths to outputs that passed the previous stage}
+Writable paths: {only the paths named in the guide}. Leave the tools and guides untouched. Stay within the specified folders. Work without Git, subagents, or external services.
+Finish: stop when all of the guide's checks pass.
+Retries: stay within the limits in the guide and spend at most {30} minutes. If you cannot pass, stop with the measurements, image locations, and likely cause.
+Report: follow the guide's report format. Add one line on what failed and one line on any unclear instruction.
 ```
 
-## 見る係（作った係とは別のモデル。できれば別の会社のモデル）
+## Request a correction
 
+Use the correction template in `glossary.md`. Ask for one correction at a time. Translate the reviewer's observations into timestamps, viewing directions, and component names.
+
+## Request work beyond the guides
+
+Use this for a new motion, camerawork, or a similar addition.
+
+```text
+Create {deliverable} for {purpose and audience}.
+Format: {file type and field meanings. Include the relevant guide section}.
+Constraints: {3–5 lines from glossary.md, with measurable criteria}.
+Check: {command}. Stop when it passes.
+Writable paths: {paths}.
 ```
-添えた絵（動画）を見て、下の問いに1つずつ「はい・いいえ・分からない」で答えてください。
-いいえのときは、どの向き・何秒の、画面のどこかを書いてください。直し方は書かなくてよいです。
-手本: {選ばれた絵}   見る物: {絵や動画の場所}
-問い: {手順書の表の問いを、1つずつ}
-最後に、問いにないことで、ひと目で変に見える所を、重い順に3つまで。
+
+## Review brief
+
+Use a reviewer who did not build the result, preferably a model from another provider.
+
+```text
+Look at the attached images or video. Answer each question with Yes, No, or Unclear.
+For No, give the viewing direction, timestamp where applicable, and screen location. You can omit suggestions for a fix.
+Reference: {selected illustration}   Review material: {paths to images or video}
+Questions: {the guide's checklist, one question per line}
+Finally, list up to three immediately noticeable issues outside the checklist, in order of severity.
 ```
 
-見る係には、数字の結果や、直した所を伝えない。
+Keep numerical results and prior corrections out of the review brief.
 
-## 絵を作る係
+## Illustration brief
 
-`01-art.md` の指示文に、参照画像と「自分で開いて確かめ、だめなら3回まで作り直す」を付けて渡す。
+Use the prompt in `01-art.md`. Attach the references and tell the creator to open and inspect the result and retry up to three times if needed.

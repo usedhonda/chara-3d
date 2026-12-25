@@ -1,9 +1,9 @@
-# 顔の面（2回目以降）: 線をたどった輪郭に合わせ、コマごとの角度と横ずれも少しだけ動かして、形と交互に解く。使い方: fit2.py 読み取り2.npz 前の面.npz 設定.json 出力.npz
+# 顔の面（2回目以降）: 線をたどった輪郭に合わせ、コマごとの角度とhorizontal offsetも少しだけ動かして、形と交互に解く。使い方: fit2.py 読み取り2.npz 前の面.npz 設定.json 出力.npz
 import sys,os,json; H=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[H+'/../lib',H]
 import cv2,numpy as np,fit_face as ff; from draw import View,grid; from scipy.ndimage import gaussian_filter1d as gf
 MAP=lambda cfg:(lambda v:float(np.interp(v,*zip(*cfg.get('ymap',[[0,0],[720,720]])))))
 def sil(P,PY,a,Y): r=np.radians(a); u=P[...,0]*np.cos(r)+P[...,2]*np.sin(r); return np.interp(Y,PY,u.min(1) if a>0 else u.max(1))
-def pose(P,PY,d,f0,f,t,sa=2.,st=5.,span=4.,M=lambda v:v):  # コマごとに、角度の直しと横ずれを輪郭から。前後のコマとなめらかにつなぐ
+def pose(P,PY,d,f0,f,t,sa=2.,st=5.,span=4.,M=lambda v:v):  # コマごとに、角度の直しとhorizontal offsetを輪郭から。前後のコマとなめらかにつなぐ
     Y=d['Y']; C=d['C']; N=len(f); A=np.zeros((N,2,2)); b=np.zeros((N,2))
     for i in range(N):
         k=np.isfinite(C[i])&(Y>M(350))&(Y<M(492))
@@ -21,7 +21,7 @@ def solve(d,m,cfg,log=True):
     f0=m['f'].copy() if 'f0' not in m else m['f0']; f=f0.copy(); t=np.zeros(len(f)); P,Y=m['P'],m['Y']; mk0=ff.mark_points(d,f0,cfg); Yg=np.arange(*cfg['grid_y'])
     for it in range(cfg.get('rounds',4)):
         f,t=pose(P,Y,d,f0,f,t,M=MAP(cfg)); D={**d,'C':d['C']-t[:,None]}; cp=ff.contour_points(D,f,np.arange(*cfg['contour_y'])); tp=ff.track_points(d,f); mk={k:v.copy() for k,v in mk0.items()}; nz=mk['nose'].copy(); mk.pop('nose'); S=ff.sil_rows(D,f,Yg,cfg)+temple(D,f,Yg,cfg); S+=[(g_*1e-3,k,float(-g_*np.nanmean([-d['front'][0][j],d['front'][1][j]]))) for k,y in enumerate(Yg) for j in [int(y)-int(d['Y'][0])] if 'front' in d and MAP(cfg)(414)<=y<MAP(cfg)(499) and 0<=j<d['front'].shape[1] and np.isfinite(d['front'][:,j]).any() for g_ in (1,-1) for _ in range(cfg.get('w_front',4))]; wm=cfg.get('mark_w',{}); cp,S=ff.nose_shift(cp,S,{'nose':nz},cfg,Yg); M=np.array([v for k,v in mk.items() if wm.get(k[:-1],1)]); Y,ph,P,g=ff.fit(cp,tp,cfg,S,M)
-    if log: print('角度の直し（度）',{v:round(float((f-f0)[np.argmin(np.abs(f0-v))]),1) for v in (20,45,60,75,90,-20,-45,-60,-75,-90)},'横ずれ',{v:round(float(t[np.argmin(np.abs(f0-v))]),1) for v in (20,45,60,75,90,-20,-45,-60,-75,-90)})
+    if log: print('angle correction (deg)',{v:round(float((f-f0)[np.argmin(np.abs(f0-v))]),1) for v in (20,45,60,75,90,-20,-45,-60,-75,-90)},'horizontal offset',{v:round(float(t[np.argmin(np.abs(f0-v))]),1) for v in (20,45,60,75,90,-20,-45,-60,-75,-90)})
     return dict(P=P,Y=Y,ph=ph,cp=cp,tp=tp,f=f,f0=f0,t=t)
 def err(d,o,k=2.):  # 輪郭のずれ（1440の絵の画素）
     r={}
@@ -34,4 +34,4 @@ def picture(o,cfg,out):
     for a in (0,25,45,60,90): vw=View(V,T,a,-190 if a==0 else -230 if a<40 else -230,y0,k,h,int(380*k)); im=vw.grey(); cv2.putText(im,str(a),(8,30),0,1,(0,0,200),2); t.append(im)
     cv2.imwrite(out,cv2.resize(np.hstack(t),None,fx=.62,fy=.62,interpolation=cv2.INTER_AREA),[1,92])
 if __name__=='__main__':
-    d=dict(np.load(sys.argv[1])); m=dict(np.load(sys.argv[2])); cfg=json.load(open(sys.argv[3])); o=solve(d,m,cfg); np.savez_compressed(sys.argv[4],**o); print('輪郭のずれ（平均, 最大, 高さ）',err(d,o)); picture(o,cfg,sys.argv[4][:-4]+'.jpg')
+    d=dict(np.load(sys.argv[1])); m=dict(np.load(sys.argv[2])); cfg=json.load(open(sys.argv[3])); o=solve(d,m,cfg); np.savez_compressed(sys.argv[4],**o); print('silhouette error (mean, max, height)',err(d,o)); picture(o,cfg,sys.argv[4][:-4]+'.jpg')

@@ -1,43 +1,43 @@
-# 過去の学び（指揮するモデルが、始める前に1回読む）
+# Lessons learned
 
-このスキルは、同じ人から頼まれて3体のキャラを作った記録からできている。どれも、数字の検査に全部合格したあとで、見た人に言われたこと。左が言われたこと、真ん中が本当の原因、右がいまの決まり。
+Read once before coordinating a project. These lessons came from building three characters for one user. Every problem below was spotted by a person after the numeric checks had passed.
 
-## 顔
+## Face
 
-| 言われたこと | 原因 | いまの決まり |
+| Feedback | Cause | What to do |
 |---|---|---|
-| 顔がのっぺりしている | 斜めの数字が合わないのを「動画のゆがみ」と決め、検査を外した | 段階3の検査を外さない。検査が落ちたら、先に自分の形を疑う |
-| 目がぜんぜん違う、優しい感じがなくなった | 選ばれた顔を、絵を作る AI や手で描き直した | 選ばれた絵の画素をそのまま貼る |
-| 目が違う（模型は同じだった） | カメラが目より低く、下から見ていた。笑顔が強すぎた | 顔に寄る時は、目の高さか少し上、正面の近くから。`happy` は人と話す場面で0.5まで |
-| ウィンクが、片目をつぶらせただけ | まばたきを片目に使った | ウィンクは目・まゆ・ほお・口がそろう別の表情。**先に絵を描き、選んでもらってから3Dにする** |
-| 痛い顔が笑って見える、どれもおおげさ | 1つの閉じた目を使い回した | 閉じた目を、まばたき・笑顔・ウィンク・痛みに分ける。「おおげさと眠そうの中間」と頼む |
-| 笑顔が気持ち悪い | 口だけを動かした。角度と首のかしげが重なった | 目と口の両方で笑う。ななめ上からの大写しにしない |
-| 歌う口がへん | 式で開けた四角い穴 | 開いた口の絵を先に作り、線をなぞる。口は、混ざった途中の形も見る |
-| 横を見ても、こっちを見ている | 瞳のすべる量が足りない | `shots.py … gaze` で左右上下を見る |
-| あごがとがりすぎ | 正面の線だけで決めた | 45度と真横でも見る。直すなら数案を並べて選んでもらう |
+| The face looks flat | We blamed the failed three-quarter measurements on video distortion and bypassed the check. | Keep the stage 3 checks. If one fails, check your geometry first. |
+| The eyes look completely different and have lost their gentle expression | A model or artist redrew the selected face. | Project the original pixels. |
+| The eyes still look wrong | The camera was below eye level and the smile was too strong. | Shoot close-ups at or slightly above eye level, near head-on. Keep `happy` at 0.5 or less for conversation. |
+| The wink looks like one eye just shut | A normal blink was applied to a single eye. | Coordinate the eye, brow, cheek, and mouth. Draw the wink and have the user approve the reference before building it in 3D. |
+| Pain looks like a grin, and every expression is exaggerated | One closed-eye shape was reused everywhere. | Create distinct shapes for blinking, smiling, winking, and pain. Aim for an expression between exaggerated and sleepy. |
+| The smile feels off | Only the mouth moved, and a camera angle compounded the head tilt. | Animate the eyes and mouth together. Avoid high, oblique close-ups. |
+| The singing mouth looks wrong | The opening was a rectangular hole. | For a custom singing shape, first draw the open mouth and trace its contour. Inspect the in-between shapes when blending. |
+| Sideways gaze still looks toward camera | The iris did not travel far enough. | Check left, right, up, and down with `shots.py … gaze`. |
+| The chin is too pointed | It was modeled from the front outline alone. | Inspect it at 45° and in profile. Show the user a few alternatives for a correction. |
 
-## 体と動き
+## Body and motion
 
-| 言われたこと | 原因 | いまの決まり |
+| Feedback | Cause | What to do |
 |---|---|---|
-| Tの形で肩が切れている | 小さい一覧でしか見なかった | 骨を付けた直後に、肩と腰を大きく撮る |
-| 下半身がずっしり | 脚の太さではなく、横から見た厚み | 横の厚みを測る。2〜3案を並べて選んでもらう |
-| 首が長い、2人の背の差がおかしい | 1体ずつしか見なかった | 並べて立たせ、頭の高さと肩の高さを測る |
-| 手首と腕が気持ち悪い、物を持てていない | 指が触れているかだけを測った | 触れ方と、手首の折れを別々に測る。重い物は下から支える。難しい食べ方などは、持つだけに変える |
-| お湯がまっすぐ落ちない | 注ぎ口と器を線で結んだ | 水や布は、物の決まりどおりか（重さで落ちる、面は水平）を別に見る |
-| 横から見る画面ばかり | 止めたカメラで撮った | 回りこみ、寄り、低い所からを台本に入れる |
-| 注文した物からは程遠い | 検査の合格を、出来とみなした | 検査は「壊れていない」だけを示す。普通の速さの動画を見て決める |
-| 軽くしたら見た目が変わった | 平均の差だけを見た | 白い点を数え、上半身まで寄って見る |
-| アプリで、目も表情も動かない | 規格どおりなら動くと思っていた | 使うアプリの条件を最初に聞く（07の条件表） |
+| Shoulders are cut off in the T-pose | Review used only a small contact sheet. | Take large shots of the shoulders and waist immediately after rigging. |
+| The lower body looks too heavy | The depth in profile was too large. | Measure depth in the side view. Show the user two or three alternatives. |
+| The neck looks too long or the height difference looks wrong | The characters were inspected separately. | Stand them side by side and measure head and shoulder heights. |
+| The wrist and arm look awkward, or the object looks unheld | The check measured only finger contact. | Assess contact and wrist bend separately. Support heavy objects from below. Simplify difficult eating motions to holding the object when needed. |
+| The water falls at an angle | It was drawn as a line from spout to vessel. | Check the physical behavior of water and cloth separately. Water falls under gravity and its surface stays level. |
+| Every shot is from the side | The camera was stationary. | Include orbiting, close-ups, and low angles in the shot plan. |
+| It falls far short of the request | A numeric pass was mistaken for a satisfactory result. | Watch the video at normal speed and assess the result visually. |
+| The lighter model looks different | Only average image differences were checked. | Count white specks and inspect the upper body in close-up. |
+| Eye movement and expressions are missing in the target app | We assumed conformance to the standard was enough. | Ask for target app requirements at the start using the stage 7 checklist. |
 
-## 進め方
+## Workflow
 
-- **粗いまま最後まで通し、早く見せる。** 小さな差を7時間追ったら「おそい」と言われた。重い崩れが0になったら渡し、残りは一覧で伝える。
-- **頼まれた人の言葉を、最初の1行に書く。** 「一周動画が先」と言われていたのに静止画から始め、作り直しになった。使う手段を言われたら、別の手段に替えない。
-- **もう作った物を、また作らない。** 始める前に、記録と前の成果物を探す。同じことをもう一度試すのは、答えで次の行動が変わる時だけ。
-- **好みは本人に聞く。** モデル11個に顔を選ばせたら、全部が、本人の選ばなかった顔を1位にした。
-- **古いモデルを、目標にしない。** 物足りないから新しく作っている。見比べる相手は、選ばれた絵。
-- **軽い指摘が2つ、同じ場所を指したら、1つの原因を疑う。**
-- **1つ直したら、合格していた所をもう一度測る。** 直す前の版を残す。直しても絵が1画素も変わらない時は、直しが入っていない。
-- **書き出しは1本ずつ。** 終わる前に次を始めると、途中のファイルを読む。
-- **深く考えるのは3つだけ。** 絵からつくりを読み取る所、作り方を決める所、崩れの原因を探す所。ほかは手順書と道具で、下位モデルに任せる。
+- **Get a rough pass of the complete workflow and show it early.** A seven-hour refinement of a small difference was too slow. Deliver when serious defects are resolved and report minor issues.
+- **Put the user's words in the first line of the brief.** Starting with stills after the user asked for a turntable first caused rework. Use the approach the user specified.
+- **Reuse existing results.** Check prior notes and outputs before starting. Repeat a test only when the result changes your next action.
+- **Ask the user about preferences.** Eleven models all ranked a face first that the user did not choose.
+- **Match the selected illustration.** An older model may be the reason a replacement was requested.
+- When two minor reports point to the same area, investigate a shared cause.
+- After a fix, recheck previously passing areas it could affect. Keep the previous version. A pixel-identical result suggests the fix did not take effect.
+- Export one file at a time so the next step never reads a partial export.
+- Spend the most reasoning on reading the artwork, choosing a construction method, and diagnosing defects. Guide worker models through the remaining stages.

@@ -1,64 +1,60 @@
 ---
 name: chara-3d
-description: 正面を向いた1枚の絵と、一周動画を作れるサービス（Muse など）だけから、顔を変えずに、回して見られて動く3Dキャラクター（VRM 1.0）を作る。顔・髪・体・表情・道具を持つ動き・歩き・格闘の動き35本・見るページまで、下位モデルが手順書と道具だけで進められるように分けてある。「この絵を3Dにして」「VRMを作って」「キャラを立体にして」「キャラに動きを付けて」「格闘ゲームで使えるキャラにして」で使う。写真の人物、背景や小物だけの3D、絵を1枚描くだけの依頼には使わない。
+description: Build and animate a rigged VRM 1.0 from a front-facing character illustration and image-to-video turntables. Use when asked to turn an illustrated character into 3D, make a VRM, or create character animation for an app or fighting game. Covers face, hair, body, expressions, prop handling, walking, 35 fighting motions, and a browser viewer. Intended for illustrated characters.
 metadata:
-  short-description: 絵1枚から、動く3Dキャラクター（VRM）を作る
+  short-description: Build an animated VRM from one character illustration
 ---
 
-# 絵から、動く3Dキャラクターを作る
+# Build an animated 3D character from an illustration
 
-上位モデルが指揮し、下位モデル（Sonnet 5.6、深さ中で確かめた）が手順書どおりに作る。測る・描く・組み立てるは道具がする。有料の3D生成サービスは使わない。
+A higher-capability model coordinates the work. A worker model follows the guides and uses the tools to measure, render, and assemble the results. Sonnet 5.6 at medium effort was used for the worker trials. The workflow runs without a paid 3D generation service.
 
-**要るのは、正面を向いた1枚の静止画（顔のアップと全身）と、Muse のように画像から動画を作れるサービスだけ。** 段階2で、頭と全身の一周動画を1本ずつ作り、奥行き・横・後ろは全部そこから取る。動画がもうあれば、段階3から始められる。
+Start with a **front-facing illustration with a usable head close-up and full-body view**, and a service such as Muse that can generate video from an image. In stage 2, make one turntable clip of the head and one of the full body. Use them to recover depth and extract the side and back views. If you already have both turntables, you can begin at stage 3.
 
-指揮するモデルは、始める前に `guides/lessons.md` を1回読む。
+The coordinating model reads [Lessons learned](guides/lessons.md) once before starting.
 
-記号: `$S` このフォルダー、`$W` 作業フォルダー、`$PY` 使う Python（`guides/00-setup.md`）。
+`$S` is the skill directory, `$W` is the work directory, and `$PY` is the Python interpreter selected in [Setup](guides/00-setup.md).
 
-## 変えない決まり
+## Ground rules
 
-1. **選ばれた正面の顔は、描き直さない。** 3Dの正面は、その絵の画素をそのまま貼る。
-2. **絵を選ぶのは本人。** 絵を外のサービスへ送る前と、お金がかかる前に、本人に聞く。
-3. **合格したら、その段階は止まる。** 良くしようとして数字を動かすと壊れる。
-4. **道具と合格の数字は、作る係が変えない。** 直してよいのは、手順書に書いてある記入だけ。
-5. **見て決める所は、作った係とは別のモデルが、大きな絵で見る。** 数字の合格だけで渡さない。
+1. **Keep the selected front-facing face intact.** Project the pixels from that illustration onto the front of the model.
+2. **The user chooses the reference.** Ask before uploading the illustration to an external service or incurring a charge.
+3. **Stop a stage when it passes.** Further parameter tuning risks breaking the result.
+4. Workers keep the tools and thresholds fixed and edit the inputs specified by the guide.
+5. Use a separate model to inspect the full-size visuals for checks that require judgment. A numeric pass alone is insufficient for delivery.
 
-## 段階
+## Stages
 
-読むのは、いまの段階の手順書1つだけ。
+Read the guide for the current stage.
 
-| 段階 | 手順書 | 作る係 | できる物 | 次へ進む条件 | 時間の目安 |
+| Stage | Guide | Assigned to | Output | Completion check | Estimated time |
 |---|---|---|---|---|---|
-| 0 準備 | `guides/00-setup.md`、`07` の条件表 | 指揮 | 環境、条件表 | `check-env.sh` が合格 | 初回のみ |
-| 1 絵 | `guides/01-art.md` | 本人の絵（無ければ画像 AI）、選ぶのは本人 | 正面の頭と全身 | 本人が選んだ | – |
-| 2 一周動画 | `guides/02-turntable.md` | 動画サービス | `turn.mp4`・`body.mp4`、横と後ろ | `turn.py` が2本とも合格、まばたきなし、`prep.py` が合格 | – |
-| 3 顔の立体 | `guides/03-face.md` | 下位モデル | `out/` か `out2/` | 検査が合格 | 3〜10分 |
-| 4 頭 | `guides/04-head.md` | 下位モデル | `head.pkl` | 線が絵に乗っている | 5〜10分 |
-| 5 体と組み立て | `guides/05-body.md` | 下位モデル | `chara.vrm` | 輪郭と正面が合格、8つの問いが全部はい | 15〜30分 |
-| 6 動き | `guides/06-motion.md` | 下位モデル | 動きと動画 | 全コマの検査が合格、7つの問いが全部はい | 10〜20分 |
-| 7 ページとアプリ | `guides/07-page-and-app.md` | 下位モデル | `chara.html`、アプリ用の軽い版 | ページが開き、エラーがない。軽い版が合格 | 5分 |
+| 0. Setup | [Setup](guides/00-setup.md), requirements table in [Stage 7](guides/07-page-and-app.md) | Coordinator | Environment and requirements | `check-env.sh` passes | First run only |
+| 1. Art | [Art](guides/01-art.md) | User-supplied art or an image model, selected by the user | Front-facing head and full-body image | User selects the reference | — |
+| 2. Turntables | [Turntables](guides/02-turntable.md) | Video service | `turn.mp4`, `body.mp4`, side and rear views | Both videos pass `turn.py`, the subject never blinks, and `prep.py` passes | — |
+| 3. Face geometry | [Face](guides/03-face.md) | Worker | `out/` or `out2/` | Validation passes | 3–10 min |
+| 4. Head | [Head](guides/04-head.md) | Worker | `head.pkl` | Traced lines align with the illustration | 5–10 min |
+| 5. Body and assembly | [Body](guides/05-body.md) | Worker | `chara.vrm` | Silhouette and front view pass. All eight visual checks pass. | 15–30 min |
+| 6. Motion | [Motion](guides/06-motion.md) | Worker | Motion and video | All-frame checks and all seven visual checks pass | 10–20 min |
+| 7. Viewer and app | [Viewer and app](guides/07-page-and-app.md) | Worker | `chara.html` and a lightweight model | Viewer opens without errors and the lightweight model passes | 5 min |
 
-3〜5は続けて、1人の係に任せられる。
+One worker may do stages 3–5 in sequence.
 
-目的に合わせて足す（要る時だけ読む）:
-
-| したいこと | 手順書 | 作る係 |
+| Optional workflow | Guide | Assigned to |
 |---|---|---|
-| 格闘の動き、ゲームへ渡す形 | `guides/09-fight.md` | 1人分は下位モデル、2人の対決は上位モデル |
-| DJ プレイ | `guides/10-dj.md`（作り方と数字だけ。道具は無い） | 上位モデル |
-| 対応していない髪や服 | `guides/08-extend.md` | 上位モデル |
+| Fighting motions and game export | [Fighting](guides/09-fight.md) | Worker for one character, coordinator for a two-character fight |
+| DJ performance | [DJ performance](guides/10-dj.md) describes the method and measurements | Coordinator |
+| New hairstyles or clothes | [Extend the skill](guides/08-extend.md) | Coordinator |
 
-## 指揮するモデルの仕事
+## Coordinate the work
 
-1. 対応している形か（`01-art.md`）を最初に見る。対応していない髪や服なら、始める前に本人へ言う。
-2. `guides/briefs.md` のひな形を埋めて、係へ渡す。**答えの見本や、前の結果は見せない。** 位置の読み方を自分の言葉で足さない。
-3. 報告を受けたら、合否の行だけを信じず、できた絵を1枚は自分で開く。
-4. 段階5と6の終わりに、見る係へ渡す。直しを頼むときと、手順書にない仕事を頼むときは、`guides/glossary.md` の用語と数字で書く。
-5. 同じ所が、手順書の回数まで不合格になったら引き取る。順番: `guides/symptoms.md` を引く → 目印の読み違いを疑う → 元の絵や動画を疑う → 道具を疑う。直したら、症状の表に1行足す。
-6. 段階が終わるたびに `$W/state.md` に、いちばん良い版、決まったこと、次の一手を3行で書く。
+1. Check the supported shapes in [Art](guides/01-art.md). Tell the user before starting if the hair or clothes fall outside the standard workflow.
+2. Fill in one of the [worker briefs](guides/briefs.md). Withhold reference answers and previous results. Use the guide's own wording for landmark placement.
+3. Open at least one full-size result when the worker reports back and check it against the pass/fail report.
+4. Send the results from stages 5 and 6 to a separate visual reviewer. For corrections and work outside the guide, use terms and measurements from the [glossary](guides/glossary.md).
+5. Take over once a problem reaches the guide's retry limit. Read [Troubleshooting](guides/symptoms.md), check the landmark readings, then the input art and clips, then the tool. Add one row to the troubleshooting guide when you resolve a new problem.
+6. At the end of each stage, write three lines in `$W/state.md`: the best version, what was decided, and what to do next.
 
-重い崩れ（穴、平らな顔、二重の線、突き抜け、足のすべり）が0になったら渡す。小さな欠点は、直し続けず一覧にして本人へ見せる。
+Deliver once serious defects such as holes, a flat face, doubled outlines, intersections, or sliding feet are gone. Summarize remaining minor issues for the user.
 
-## 困ったとき
-
-`guides/symptoms.md`。使っている物の利用条件は `THIRD-PARTY.md`。
+See [Third-party notices](THIRD-PARTY.md) for bundled data and dependency terms.

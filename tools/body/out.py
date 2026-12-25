@@ -1,5 +1,5 @@
-# VRM 1.0 の書き出し。使い方は build.py を見る
-# 形の頂点は立ち姿（rig.draw）のまま書き、節の最初の姿勢は Tの形（回転0）。inverseBindMatrices は rig.D の逆行列なので、立ち姿にすると元の形と一致する
+# VRM 1.0 のExported。使い方は build.py を見る
+# 形の頂点は立ち姿（rig.draw）のまま書き、節の最初の姿勢は T-pose（回転0）。inverseBindMatrices は rig.D の逆行列なので、立ち姿にすると元の形と一致する
 import os, json, struct, cv2, numpy as np
 
 _F = 'Metacarpal Proximal Distal'.split()
@@ -25,7 +25,7 @@ def _weights(J, W):
     for a in range(4):
         for b in range(a + 1, 4):
             d = J[:, a] == J[:, b]; W[d, a] += W[d, b]; W[d, b] = 0
-    assert (W >= 0).all() and (W.sum(1) > 0).all(), '重みが負、または合計 0 の頂点がある'
+    assert (W >= 0).all() and (W.sum(1) > 0).all(), 'Some vertices have negative weights or weights that sum to zero'
     w = np.rint(W / W.sum(1, keepdims=True) * 65535).astype('int64'); w[np.arange(len(w)), w.argmax(1)] += 65535 - w.sum(1); J[w == 0] = 0
     return J.astype('uint8'), w.astype('uint16')
 
@@ -37,10 +37,10 @@ def _look(rig, ix):
 
 def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None, meta=None, thumb=None):
     nn = len(rig.nodes); ix = rig.ix; S, m = rig.S, rig.m
-    assert rig.frozen and len(rig.D[1]) == nn, 'rig.freeze() を、骨を全部足してから呼ぶ'
-    assert nn <= 256, f'骨が {nn} 本（256 本まで）'
-    assert [a['name'] for a in rig.nodes if not a['parent']] == ['hips'], '親の無い節は hips だけ'
-    names = [p['name'] for p in parts]; assert len(set(names)) == len(names) and not set(names) & set(ix), '部品の名前が、ほかの部品か骨と重なる'
+    assert rig.frozen and len(rig.D[1]) == nn, 'Call rig.freeze() after adding all bones'
+    assert nn <= 256, f'Found {nn} bones (limit 256)'
+    assert [a['name'] for a in rig.nodes if not a['parent']] == ['hips'], 'Only hips may be a root node'
+    names = [p['name'] for p in parts]; assert len(set(names)) == len(names) and not set(names) & set(ix), 'Part name conflicts with another part or bone'
     js = dict(asset=dict(version='2.0', generator='chara-3d'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], skins=[], materials=[],
               textures=[], images=[], samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)], accessors=[], bufferViews=[], buffers=[{}])
     blob = bytearray(); used = {'VRMC_vrm'}
@@ -67,7 +67,7 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
         if id(im) not in seen: js['textures'].append(dict(source=image(im), sampler=0)); seen[id(im)] = len(js['textures']) - 1
         return seen[id(im)]
 
-    # 節: Tの形の位置だけ（回転なし）
+    # 節: T-poseの位置だけ（回転なし）
     for a in rig.nodes:
         t = a['pos'] - rig.nodes[ix[a['parent']]]['pos'] if a['parent'] else a['pos']
         js['nodes'].append(dict(name=a['name'], translation=np.asarray(t, float).tolist()))
@@ -86,11 +86,11 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
     # 部品
     levels = sorted({p.get('order') or 0 for p in parts if p.get('blend')})
     ordered = any(p.get('blend') and p.get('order') is not None for p in parts)
-    assert not ordered or len(levels) <= 10, '透明の部品の order は 10 段まで'
+    assert not ordered or len(levels) <= 10, 'Transparent parts support at most 10 order levels'
     meshnode, morphs = {}, {}
     for p in parts:
         V = m(p['V']).astype('float32'); T = np.asarray(p['T'], 'int64')
-        J, W = _weights(p['J'], p['W']); assert len(V) == len(J) == len(W) and J.max() < nn and T.max() < len(V), p['name'] + ': 頂点・骨・三角形の数が合わない'
+        J, W = _weights(p['J'], p['W']); assert len(V) == len(J) == len(W) and J.max() < nn and T.max() < len(V), p['name'] + ': vertex, bone, and triangle counts are inconsistent'
         at = dict(POSITION=acc(V, 5126, 'VEC3', 34962, True), NORMAL=acc(_normals(V.astype(float), T).astype('float32'), 5126, 'VEC3', 34962),
                   JOINTS_0=acc(J, 5121, 'VEC4', 34962), WEIGHTS_0=acc(W, 5123, 'VEC4', 34962, normalized=True))
         tex = None
@@ -129,7 +129,7 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
     ex = {}
     for name, e in (expressions or {}).items():
         preset = bool(e.get('preset'))
-        assert preset == (name in PRESETS), f'表情 {name}: preset の指定と名前が合わない'
+        assert preset == (name in PRESETS), f'Expression {name}: name does not match the specified preset'
         x = dict(isBinary=bool(e.get('binary', False)), overrideBlink=e.get('blink', 'none'), overrideLookAt=e.get('look', 'none'), overrideMouth=e.get('mouth', 'none'))
         binds = [dict(node=meshnode[pn], index=morphs[pn].index(mn), weight=float(w)) for (pn, mn), w in e.get('morphs', {}).items()]
         if binds: x['morphTargetBinds'] = binds
@@ -146,14 +146,14 @@ def save(path, rig, parts, springs=(), colliders=(), expressions=None, look=None
             groups.setdefault(c['group'], []).append(len(cols)); cols.append(dict(node=node, shape=shape))
         gnames = list(groups); sp = []
         for s in springs:
-            js_names = s['joints']; assert len(js_names) >= 2, s['name'] + ': 節が 2 つ以上いる'
+            js_names = s['joints']; assert len(js_names) >= 2, s['name'] + ': at least two joints are required'
             for a, b in zip(js_names, js_names[1:]):
                 q = rig.nodes[ix[b]]['parent']
                 while q and q != a: q = rig.nodes[ix[q]]['parent']
-                assert q == a, f"{s['name']}: {b} は {a} の子孫でない"
+                assert q == a, f"{s['name']}: {b} is not a descendant of {a}"
             r = s['radius']; r = [r] * len(js_names) if np.isscalar(r) else list(r)
             if len(r) == len(js_names) - 1: r.append(r[-1])
-            assert len(r) == len(js_names), s['name'] + ': radius の数が合わない'
+            assert len(r) == len(js_names), s['name'] + ': radius count does not match'
             x = dict(name=s['name'], joints=[dict(node=ix[n], hitRadius=float(h), stiffness=float(s['stiffness']), gravityPower=float(s['gravity']), gravityDir=[0, -1, 0],
                                                   dragForce=float(s['drag'])) for n, h in zip(js_names, r)])
             if s.get('groups'): x['colliderGroups'] = [gnames.index(g) for g in s['groups']]

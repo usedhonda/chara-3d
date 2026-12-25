@@ -1,7 +1,7 @@
 # 顔が平らになっていないかの検査。手本 = 一周動画の、左右30・45・60度のコマ。使い方: relief.py 読み取り.npz 面.npz 設定.json 出力.jpg
 #  設定: video, marks{irisL,irisR,nose,mouthL,mouthR: 正面のコマでの [x,y]}, view[y0,y1]
-#  目印（黒目・鼻・口の端）を正面のコマから1コマずつ追い、面の上の同じ点が同じ所に来るかを見る
-#  鼻の出方 = 両目のまん中（60度は手前の黒目）から鼻までの横の長さ。どの向きでも手本の85%以上、左右をならして90〜112%。ほお = 奥の輪郭の差が平均3画素以下（1440の絵の画素で）
+#  目印（iris・鼻・口の端）を正面のコマから1コマずつ追い、面の上の同じ点が同じ所に来るかを見る
+#  鼻の出方 = 両目のまん中（60度は手前のiris）から鼻までの横の長さ。どの向きでも手本の85%以上、左右をならして90〜112%。ほお = 奥の輪郭の差が平均3画素以下（1440の絵の画素で）
 import os,sys,json,cv2,numpy as np
 H=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[H+'/../lib',H+'/../face']
 import turn; from draw import View,grid
@@ -26,17 +26,17 @@ def depth(P,Y,x,y):  # 正面から見た (x,y) の、面のいちばん手前�
     i=np.clip(np.interp(y,Y,np.arange(len(Y))),0,len(Y)-1.001); j=int(i); r=P[j]*(1-i+j)+P[j+1]*(i-j); X,Z=r[:,0],r[:,2]; s=np.flatnonzero((X[:-1]-x)*(X[1:]-x)<=0); return min(Z[t]+(x-X[t])/(X[t+1]-X[t]+1e-9)*(Z[t+1]-Z[t]) for t in s) if len(s) else np.nan
 if __name__=='__main__':
     d=dict(np.load(sys.argv[1])); m=dict(np.load(sys.argv[2])); cfg=json.load(open(sys.argv[3])); F,_=turn.read(cfg['video']); F=F[:-1]; W=F.shape[2]; k=1440/W; a=m['f'] if 'f' in m else d['a']; tx=m['t'] if 't' in m else np.zeros(len(a)); P,Y,ph=m['P'],m['Y'],m['ph']; c=float(d['c']); nm=['irisL','irisR','nose','mouthL','mouthR']; p=np.array([cfg['marks'][n] for n in nm],float); T=nose_views(follow(F,d['a'],p),2,d['a'],cfg); Z=np.array([depth(P,Y,x-c,y) for x,y in p]); y0,y1=cfg['view']; bad=0; NS={}; rows=[]; tri=grid(len(Y),len(ph)); K=1.5
-    print('面の上の奥行き Z（1440の絵の画素、目のまん中から）',{n:round(float((z-Z[:2].mean())*k),1) for n,z in zip(nm,Z)})
+    print('Surface depth Z in 1440 px reference coordinates, measured from eye center',{n:round(float((z-Z[:2].mean())*k),1) for n,z in zip(nm,Z)})
     for v in (30,45,60,-30,-45,-60):
         i=min(T,key=lambda q:abs(a[q]-v)); r=np.radians(a[i]); ref=T[i][:,0]-c-tx[i]; mod=(p[:,0]-c)*np.cos(r)+Z*np.sin(r); s=1 if v>0 else -1; e=[0,1] if abs(v)<60 else ([0] if v>0 else [1]); rn,mn=ref[2],mod[2]
         J2=np.abs(Y-p[2,1])<=12*W/720; Q=P[J2].reshape(-1,3); Q=Q[np.abs(Q[:,0]-(p[0,0]+p[1,0]-2*c)/2)<20*W/720]; U_=Q[:,0]*np.cos(r)+Q[:,2]*np.sin(r); mn=U_.min() if s>0 else U_.max()  # 3Dの鼻先 = 鼻のまわりで、その向きでいちばん出ている所
         if abs(v)==60: J=np.abs(d['Y']-p[2,1])<=12*W/720; rn=(np.nanmin if s>0 else np.nanmax)(cv2.medianBlur(d['C'][i][J].astype('float32')[None],5))-tx[i]  # 60度では、鼻の印でなく輪郭の鼻先
         x,y=ref[e].mean()-rn,mod[e].mean()-mn; q=y/x; ok=q>=.85; bad+=not ok; NS.setdefault(abs(v),[]).append((x*s,y*s)); g=d['C'][i]-tx[i]; u=P[...,0]*np.cos(r)+P[...,2]*np.sin(r); sl=u.min(1) if v>0 else u.max(1); w=np.interp(d['Y'],Y,sl)-g; cy=cfg['contour_y']; w=w[np.isfinite(w)&(d['Y']>=(cy[0] if abs(v)<60 else p[2,1]))&(d['Y']<cy[1])]  # 60度の鼻より上は、読みが鼻すじの線になるので使わない（目の奥行きは目印で見ている）
         w=cv2.medianBlur(w.astype('float32')[None],5)[0]*k; o2=len(w)>0 and np.abs(w).mean()<=3; bad+=not o2
-        print(f'{v:4d}度 鼻の出方 {y*k:6.1f}（手本 {x*k:6.1f}、{q*100:3.0f}%）{"" if ok else "×"}  ほお 平均{np.abs(w).mean():.1f} 最大{np.abs(w).max():.1f}{"" if o2 else "×"}  目印のずれ '+' '.join(f'{n}{(b-c_)*k:+.1f}' for n,b,c_ in zip(nm,mod,ref)))
+        print(f'{v:4d}° nose projection {y*k:6.1f} (reference {x*k:6.1f}, {q*100:3.0f}%){"" if ok else "×"}  cheek mean {np.abs(w).mean():.1f} max {np.abs(w).max():.1f}{"" if o2 else "×"}  landmark error '+' '.join(f'{n}{(b-c_)*k:+.1f}' for n,b,c_ in zip(nm,mod,ref)))
         f=F[i][y0:y1].copy(); vw=View(P.reshape(-1,3),tri,a[i],-c,y0,1.,y1-y0,W); gr=vw.grey()
         for im in (f,gr):
             for (xx,yy),mm in zip(T[i],mod): cv2.drawMarker(im,(int(xx),int(yy-y0)),(0,170,0),0,9,1); cv2.drawMarker(im,(int(mm+c+tx[i]),int(yy-y0)),(0,0,255),1,9,1)
         cv2.putText(f,str(v),(6,26),0,.8,(0,0,200),2); rows.append(np.vstack([f,gr]))
-    for v,L in NS.items(): q=sum(y for _,y in L)/sum(x for x,_ in L); ok=.90<=q<=1.12; bad+=not ok; print(f'鼻の出方 {v}度 左右をならして {q*100:.0f}%{"" if ok else " ×"}')
-    print('合格' if not bad else f'不合格 {bad}か所'); cv2.imwrite(sys.argv[4],cv2.resize(np.hstack(rows),None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA),[1,92])
+    for v,L in NS.items(): q=sum(y for _,y in L)/sum(x for x,_ in L); ok=.90<=q<=1.12; bad+=not ok; print(f'Nose projection at {v}°, left/right average {q*100:.0f}%{"" if ok else " ×"}')
+    print('PASS' if not bad else f'FAIL: {bad} checks'); cv2.imwrite(sys.argv[4],cv2.resize(np.hstack(rows),None,fx=.5,fy=.5,interpolation=cv2.INTER_AREA),[1,92])

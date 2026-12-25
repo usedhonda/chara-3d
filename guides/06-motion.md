@@ -1,107 +1,109 @@
-# 6 動き
+# 6. Motion
 
-目的: 台本（JSON）から、道具を持つ動きと、運んで歩く動きを作り、全コマの検査に合格させる。
-入力: `$W/out/chara.vrm`、`$W/out/config.json`、ひな形 `$S/templates/`。書いてよいのは `$W/move` と `$W/out` だけ。
+Use a JSON script to animate handling props and walking while carrying them. The result must pass the checks on every frame.
 
-座標は m。x = 本人の左が＋、y = 上が＋、z = 前が＋。床が y=0、人物は原点に立って z の＋を向く。背が違っても、台と物の高さは台本の `fit` で自動で合う。位置をかけ直さない。
+Inputs are `$W/out/chara.vrm`, `$W/out/config.json`, and the templates in `$S/templates/`. Write only to `$W/move` and `$W/out`.
 
-## A ひな形を動かす（最初に必ずこれ）
+Coordinates are in meters. Positive x is the character's left, positive y is up, and positive z is forward. The floor is y = 0. The character stands at the origin facing positive z. The script's `fit` field adapts table and prop heights to the character's height. Keep the adjusted coordinates.
+
+## A. Run the templates first
 
 ```
 $PY $S/tools/move/act.py  $W/out/chara.vrm $S/templates/coffee.json $W/move/coffee.clip.json
 $PY $S/tools/move/walk.py $W/out/chara.vrm $S/tools/move/data/walk.bvh $S/templates/carry.json $W/move/carry.clip.json
 ```
 
-1本に1〜2分かかる。途中で止めない。最後に「合格」と出れば、数字の検査は終わり。「不合格」なら、直す所が番号つきで出る。**「次に書きかえる」と出た行は、そのまま台本へ写す。** 1回に直すのは1番だけ。直したら、同じ命令をもう一度動かす。
+Allow each command one to two minutes to finish. The final result reports whether the numerical checks passed. If a check fails, the output lists numbered corrections. **Copy any printed replacement line into the script verbatim.** Apply one numbered correction at a time, then rerun the same command.
 
-検査が全コマで測っている物: 指が触れている本数（4本以上）、指のめりこみ2.6mm、器の口の上に指が出ていないか、足のすべり3mm、手首の曲がり65度、手の急な動き、腕が胴へ入る深さ12mm、ぶつかり0、だれも持っていない物が動いていないか。
+The checks measure all frames for at least four fingers in contact, at most 2.6 mm of finger penetration, fingers clear of vessel openings, at most 3 mm of foot sliding, at most 65° of wrist bend, sudden hand motion, at most 12 mm of arm penetration into the torso, zero collisions, and stationary props when nobody is holding them.
 
-ひな形は、身長1.5・1.6・1.7mの体で合格させてある。不合格なら、先に段階5の `wrist` と `side` の読みを確かめ、合っていれば出た行のとおりに直す。
+The templates passed on bodies 1.5, 1.6, and 1.7 m tall. If something fails, first check that `wrist` and `side` were read correctly in stage 5. If they are correct, follow the correction from the tool.
 
-## B 台本を変える・新しく書く
+## B. Edit or write a script
 
-ひな形を `$W/move/` へ写して直す。**決めるのは「何を、いつ、どこへ動かすか」と「どちらの手で持つか」だけ。** 手の向き、指の曲げ、近づく道は、道具が物の形から計算する。指の角度は書かない。
+Copy a template into `$W/move/` before editing it. **Specify what moves, when and where it goes, and which hand holds it.** The tool computes wrist orientation, finger curl, and the approach path from the prop shape. Leave finger angles out of the script.
 
-| 欄 | 中身 |
+| Field | Meaning |
 |---|---|
-| `fit` | この台本を作った体の、腰の高さ（m）。背の差だけ、台・物・カメラが上下にずれる。部屋の台に合わせて作った台本には書かない |
-| `set` | 使う物。`shape`（下の表）、`pos` [x,y,z]、`yaw`（度）、`on`（ほかの物に載せる。pos は載せた物から見た位置） |
-| `set.*.keys` | 物の動き。`[秒, [x,y,z], yaw, 傾き]`。傾き＋で注ぎ口が下がる |
-| `set.*.pivot` | 傾けるときの中心（`spout` など） |
-| `set.*.lift` / `circle` | `[始め, 終わり, 高さ]` 山なりに持ち上げる／`[始め, 終わり, 半径, 1秒の回数]` 円をえがく |
-| `hands.left/right` | 上から時間の順。`grip`（`物.持つ所`）か `spot`（手を置く所。y は台の上の面の高さ）、`from`・`to`（持っている時間）、`reach`（手をのばす秒数。書かなければ0.9）、`leave`（離す秒数。0.7）。前の `to` から次の `from` までが、前の `leave` ＋次の `reach` より短いと、ふやしても変わらない。その時は前の `to` を0.3秒早くする。空中で手を休ませる時だけ `"pose": "rest"` を足す |
-| `streams` | 流れるお湯。`from`（出る所）・`to`（受ける所）を `物.場所` で、`t` に出ている時間。水は出たあと重さで真下へ落ちる。`to` へ曲がってはくれないので、注ぎ口を器の口の真上に置く。外れると検査が行ごと直し方を出す |
-| `levels` | 器の中の量。`[秒, 0〜1]` |
-| `look` | 見る先。`[秒, "viewer" か "物.場所"]` |
-| `lean` `turn` `tilt` `nod` | 体を前へ・横へ向ける、首をかしげる、うなずく。`[秒, 度]` |
-| `face` `blink` | `[秒, {"happy": 0〜1}]`、まばたきする秒の並び。`happy` 口を閉じた笑顔、`laugh` 口を開けた笑顔、`joy` 目を閉じた笑顔。作業中は0.1〜0.3、こちらを見る時に0.7〜1 |
-| `touch` | 触れてよい物の組（器に載せる物など） |
-| `camera` | 見せるカメラ（D） |
+| `fit` | Hip height in meters of the body used to write the script. The table, props, and camera shift vertically to account for the height difference. Leave this out when the script is fitted to a specific table in a room |
+| `set` | Props, with `shape` from the table below, `pos` [x,y,z], `yaw` in degrees, and optional `on` to place a prop on another prop. In that case `pos` is relative to the supporting prop |
+| `set.*.keys` | Prop keyframes as `[time in seconds, [x,y,z], yaw, tilt]`. Positive tilt lowers the spout |
+| `set.*.pivot` | Point around which the prop tilts, such as `spout` |
+| `set.*.lift` / `circle` | An arcing lift `[start, end, height]`, or a circular path `[start, end, radius, revolutions per second]` |
+| `hands.left/right` | Entries in time order. Use `grip` (`prop.grip_name`) or a resting `spot` whose y is the tabletop height. Specify `from` and `to` for the hold, `reach` for the approach in seconds (default 0.9), and `leave` for release in seconds (default 0.7). If earlier `leave` plus later `reach` exceeds the time from the first `to` to the next `from`, increasing them will have no effect. Move the first `to` 0.3 seconds earlier. Add `"pose": "rest"` only to rest the hand in midair |
+| `streams` | Poured water. Set `from` and `to` to `prop.point` and `t` to the pouring interval. Water falls vertically under gravity, so align the spout directly above the receiving opening. If it misses, the check prints the line to correct |
+| `levels` | Fill level in the vessel as `[time in seconds, 0–1]` |
+| `look` | Gaze target as `[time in seconds, "viewer" or "prop.point"]` |
+| `lean` `turn` `tilt` `nod` | Lean the body forward, turn it sideways, tilt the head, or nod. Use `[time in seconds, degrees]` |
+| `face` `blink` | Expression keyframes such as `[time in seconds, {"happy": 0–1}]` and a list of blink times. `happy` is a closed-mouth smile, `laugh` an open-mouth smile, and `joy` a closed-eye smile. Use 0.1–0.3 during work and 0.7–1 when looking at the viewer |
+| `touch` | Pairs of props allowed to touch, such as a prop resting on a vessel |
+| `camera` | Presentation camera. See part D |
 
-| 物 | 持つ所 | 場所 |
+| Prop | Grip points | Landmarks |
 |---|---|---|
 | kettle | handle | spout, center |
 | server | handle | spout, top, center, bottom |
 | dripper | handle | bed, hole, center |
 | mug | handle, side | top, bed, center |
 | tray | left, right | top, center |
-| stand（使い終わったドリッパーを置く、足つきの受け皿）, dish, table | なし | top |
+| stand (raised holder for a used dripper), dish, table | None | top |
 
-守ること:
-- 片手に、同じ時間に2つ持たせない。持ちかえは、前の `to` と次の `from` のあいだを1秒以上あける。
-- 物が動く時間は、その物の `from`〜`to` の中に入れる（前後に0.05秒の余裕）。
-- 物は、その手の側に置く（右手で使う物は x がマイナス）。体から25〜32cm前（z）、横は27cm以内がいちばん楽。
-- 注ぐ時は、`yaw` を30前後にして、注ぎ口を体の側へ向ける（右手の時。左手なら反対）。手首をひねるだけで注げる。
-- 台に置く手は、台のふちから4cm以上内がわ、ほかの物の中心から13cm以上離す。
-- 台の高さが違う所で作る時は、`table` に `"opt": {"h": 高さ}` を書き、上に載る物の y を全部同じだけずらす。台が高すぎる時は、`pos` の y がマイナスの踏み台を足元に足し、全部の y から踏み台の高さを引く。
-- 1回に変えるのは1か所。変えたら A の命令で検査する。
+Rules:
 
-### 表にない物を持たせる
+- Assign only one prop to each hand at a time. Leave at least one second between the previous `to` and the next `from` when switching props.
+- Keep prop motion within its hold interval, with 0.05 seconds of margin at each end.
+- Place a prop on the side of the hand that uses it. The right hand uses negative x. The easiest reach is 25–32 cm forward along z and no more than 27 cm sideways.
+- For a right-hand pour, use a `yaw` of around 30° and angle the spout toward the body. Reverse it for the left hand. This lets the character pour with a simple wrist turn.
+- When resting a hand on the table, place it at least 4 cm inside the edge and at least 13 cm from the center of other props.
+- For a different table height, give `table` an `"opt": {"h": height}` entry and shift y for all props on top by the same amount. If the table is too high, add a footstool with negative y in its `pos` and subtract the footstool height from all y coordinates.
+- Make one change at a time and use the commands in part A to check it.
 
-台本の横に `shapes.py` を作り、台本に `"shapes": "shapes.py"` と書く。書き方は `$S/tools/move/props.py` の `mug` をまねる（`from props import *` で始め、最後に `SHAPES = dict(名前=作る関数)`）。
+### Define a custom prop
 
-| 持つ所の `pose` | 使う物 | `at`（持つ所の真ん中） | 形の決まり |
+Create `shapes.py` next to the script and add `"shapes": "shapes.py"` to the script. Follow `mug` in `$S/tools/move/props.py`. Start with `from props import *` and end with `SHAPES = dict(name=builder_function)`.
+
+| Grip `pose` | Use | `at` (grip center) | Geometry |
 |---|---|---|---|
-| `bar` | 取っ手、棒 | 取っ手の、たてにまっすぐな所の真ん中 | 太さは半径6〜9mm。取っ手と器のすきま26mm以上。下のはしは底から13mm以上 |
-| `side` | コップ、缶、びん | `[半径, 握る高さ, 0]` | 半径45mmまで |
-| `tray` | 盆、皿 | ふちから30mm内がわの、底の面 | `rim` にふちの上の輪を書く |
+| `bar` | Handle or rod | Center of the straight vertical section | Radius 6–9 mm. Leave at least 26 mm between the handle and the vessel, and at least 13 mm from the lower end to the base |
+| `side` | Cup, can, or bottle | `[radius, grip_height, 0]` | Radius up to 45 mm |
+| `tray` | Tray or plate | Bottom face, 30 mm inside the rim | Use `rim` to define the upper ring of the rim |
 
-口のあいた器には `lid=(口の半径, 口の高さ)` を書く。その上に指が出なくなる。
+For an open vessel, set `lid=(opening_radius, opening_height)` so fingers stay clear of the opening.
 
-### 部屋に置く
+### Place the scene in a room
 
-`"room": {"file": "部屋.glb", "pos": [x,y,z], "yaw": 度, "scale": 倍, "bg": "#色"}`。台本から見た場所で書く。見せる動画だけに出る。部屋にもうある台は、台本の `table` に `"room": true` を付けると、手の計算だけに使って絵には出さない。部屋を替えるには `file` を書きかえるだけ。圧縮（Draco, meshopt）した GLB は使えない。
+Use `"room": {"file": "room.glb", "pos": [x,y,z], "yaw": degrees, "scale": factor, "bg": "#hex"}`. Place it in the script's coordinate system. The room appears only in the presentation video. When the room already contains the table, set `"room": true` on the script's `table` entry. This keeps that table available for hand placement and leaves it out of the render. Replace only `file` to switch rooms. GLBs compressed with Draco or meshopt are unsupported.
 
-## C 歩き
+## C. Walking
 
-`walk.bvh` はその場の歩き1周期。`carry.json` の `stride`（歩幅の倍率）、`width`（足の間 m）、`toe_out`（つま先の開き）、`lean` を変えられる。足が床に着いている間は、床の1点に止まるように作ってある。持つ手は、A と同じ計算で決まる。
+`walk.bvh` is one cycle of walking in place. In `carry.json`, adjust `stride` (stride scale), `width` (distance between the feet, in meters), `toe_out` (outward toe angle), and `lean`. A planted foot stays on one point on the floor. The hands use the same grip calculation as in part A.
 
-## D カメラワーク
+## D. Camerawork
 
-見せる動画は透視投影で、カメラが回りこむ。台本の `camera` に、カットを順に書く。ひな形のままでよければ、直さなくてよい。
+The presentation video uses a perspective camera that orbits the character. List shots in order in the script's `camera` field. Keep the template shots when they suit the brief.
 
 ```
 "camera": {"mm": 50, "shots": [
   {"t": [0, 3.6], "yaw": [-115, -60, -28], "up": [24, 14, 9], "see": [2.6, 1.9, 1.35], "at": ["hips", "chest", [-0.05, 1.12, 0.2]], "mm": 35}, …
 ```
 
-| 欄 | 中身 |
+| Field | Meaning |
 |---|---|
-| `t` | `[始め, 終わり]` 秒。前のカットの終わりから続ける。1.2秒以上 |
-| `yaw` `up` | カメラの向き（度。0が正面、90が本人の左がわ）と、見下ろす角度 |
-| `see` | 見る先で、画面の高さに入る長さ（m）。引き1.8以上、腰から上1.0〜1.5、寄り0.7以下 |
-| `at` | 見る先。`head` `chest` `hips` `hands` `feet`、または `[x,y,z]` |
-| `mm` | 焦点距離。引き28〜35、手もと45〜50、顔60〜70 |
+| `t` | `[start, end]` in seconds. Start where the previous shot ends. Use at least 1.2 seconds |
+| `yaw` `up` | Camera yaw and downward viewing angle in degrees. Yaw 0 is in front and 90 is on the character's left |
+| `see` | Height of the visible area at the target, in meters. Use at least 1.8 for wide shots, 1.0–1.5 for waist-up shots, and at most 0.7 for close-ups |
+| `at` | Framing target. Use `head`, `chest`, `hips`, `hands`, `feet`, or `[x,y,z]` |
+| `mm` | Focal length. Use 28–35 for wide shots, 45–50 for hands, and 60–70 for faces |
 
-どの欄も、数1つなら止めたまま、並びなら順に通る（始めと終わりはゆっくり）。
+A single value stays fixed. An array gives waypoints that the camera visits in order, easing at the beginning and end.
 
-- 動作の切れ目でカットを変える。手もとの大事な所（注ぐ、持ち上げる）は寄る。次は大きく回りこんで引く。
-- 90度以上回りこむカットを1つは入れる。横から見るだけのカットを続けない。
-- 顔の大写しは、正面の近く（yaw ±40、up 18まで）から。`look` が `viewer` の間は、yaw を±15に入れると目が合う。
+- Cut between actions. Move in for important hand movements such as pouring or lifting, then pull out on a broad orbit.
+- Include at least one orbit of 90° or more. Avoid consecutive static side views.
+- Frame a face close-up near the front, with yaw within ±40° and `up` no more than 18°. For eye contact while `look` is `viewer`, keep yaw within ±15°.
 
-`act.py` と `walk.py` が、カメラも検査する（「カメラ 合格」）。カメラだけ直したときは `$PY $S/tools/move/camera.py 台本.json 動き.clip.json`。
+`act.py` and `walk.py` also check the camera. If only the camerawork changes, use `$PY $S/tools/move/camera.py script.json motion.clip.json`.
 
-## E 撮って見る
+## E. Render and review
 
 ```
 $PY $S/tools/move/film.py $W/out $W/out/chara.vrm $W/move/coffee.clip.json $W/move/coffee.jpg sheet 1,3,5,8,11,15,17,19,21,24,26 25 -250,150,1250,1100
@@ -114,26 +116,28 @@ $PY $S/tools/move/film.py $W/out $W/out/chara.vrm $W/move/coffee.clip.json $W/mo
 $PY $S/tools/move/film.py $W/out $W/out/chara.vrm $W/move/carry.clip.json $W/move/carry-hands.jpg hands
 ```
 
-`show` は見せる動画（透視投影、台本のカメラ）。`sheet` と `video` は確かめる絵（正投影、止めたカメラ）。`hands` は持ち方の大写しで、1行が1つの持ち方。左から、指の側・手の甲・親指の側・つかむ直前・はなした直後（多ければ、最後に `1,2,3` のように番号を書いて分ける）。手前の物は切って写すので、宙に切れ端が浮いて見えてもよい。別々の動画は、同時に撮ってよい。
-`sheet` と `video` の数字の後ろは、向き（度。0が正面、90が本人の左がわ）と、写す範囲（全身の絵の画素 `左,上,右,下`。m ではない）。
+`show` renders the perspective presentation view with the scripted camera. `sheet` and `video` use a fixed orthographic camera for inspection. `hands` creates one row per grip with five views from left to right: finger side, back of the hand, thumb side, just before grasping, and just after letting go. For many grips, append a comma-separated selection such as `1,2,3`. Foreground props can be clipped for inspection, which can leave apparent floating fragments. Separate videos can render in parallel.
 
-動画は実際の速さで最後まで見る。見られない係は、`sheet`（問い1〜5）と `show 秒,秒,…`（問い6〜7）で、0.5秒おきに全部を大きく撮って見る。問い（全部「はい」なら合格）:
-1. `hands` の全部の行で、4本の指が回りこみ、親指が反対がわか取っ手の上に乗っているか。指が物に刺さる、宙に浮く、器の口の上に出る所がないか
-2. お湯が真下へ落ちて、器の中に入っているか。注ぎ口を回しても、流れの下のほうが一緒に振られていないか。注ぐとき、中の液は水平か
-3. 物が、ひとりでに動いたり、台にめりこんだりしていないか
-4. 足が床の上ですべっていないか（横から見た動画）
-5. 目が、していることを見ているか
-6. 笑顔は、目と口の両方が笑っているか。首のかしげと重なって、わざとらしくないか
-7. カメラが、体や道具の中へ入っていないか。大事な手もとが、画面の外や体のかげにないか。立体に見えるか
+The extra arguments for `sheet` and `video` are viewing direction in degrees (0 is in front and 90 is on the character's left) and the crop in full-body illustration pixels (`left,top,right,bottom`).
 
-## 不合格のとき
+Watch the entire video at normal speed. If the reviewer cannot watch video, render large images every 0.5 seconds over the entire sequence using `sheet` for questions 1–5 and `show` with comma-separated timestamps for questions 6–7. All answers must be yes.
 
-1. 番号の1つ目に、書きかえる行が出ていれば、そのまま写す。
-2. 文だけなら、書いてある1つだけを変える。
-3. 同じ物に「手首が曲がる」が2回続いたら、その物の `pos` と `keys` を、向かう手の側へ3cm、体から25〜32cm前へ直す。
-4. 触れてよい物の組（器に載せる物など）が「重なる」と出たら、`touch` に書く。
-5. 「カメラ」は、出たカットの、書いてある欄だけを直す。
+1. In every row of `hands`, do four fingers wrap around the prop with the thumb on the opposite side or on top of the handle? Are fingers free from penetration, floating, and extending above the vessel opening?
+2. Does the water fall straight down into the vessel? Does the lower stream stay in place as the spout turns? Does the liquid inside the vessel stay level while pouring?
+3. Do the props stay put when unattended and remain clear of the tabletop surface?
+4. Do the feet stay planted without sliding? Use the side-view video.
+5. Is the character looking at what they are doing?
+6. Do the eyes and mouth both contribute to the smile? Does the smile stay natural when combined with a head tilt?
+7. Does the camera stay clear of the body and props? Are important hand actions in frame and visible? Does the shot convey depth?
 
-直して検査した結果、同じ言葉（同じ手・同じ物）が3回続けて出たら（直す前の1回は数えない）、台本と検査の出力の全部を付けて止まる。
+## If a check fails
 
-報告（12行以内）: 検査の合否、直した回数と変えた行、7つの答え、気になる秒と所。検査の全文は `$W/move/*.log` に残す。
+1. Apply the replacement line verbatim if the first numbered issue provides one.
+2. If the issue is only described in words, change just the item it identifies.
+3. If the same prop causes excessive wrist bend twice in a row, move its `pos` and `keys` 3 cm toward the reaching hand and place it 25–32 cm in front of the body.
+4. If an allowed contact such as a prop resting on a vessel is reported as an overlap, add the pair to `touch`.
+5. For a camera issue, change only the named field in the specified shot.
+
+If the same issue for the same hand and prop occurs after three consecutive fixes, stop and attach the script and full check output. The initial failure does not count toward the three attempts.
+
+Report in at most 12 lines. Include the check result, number of corrections and changed lines, answers to all seven questions, and the timestamps and locations of remaining concerns. Save full check output in `$W/move/*.log`.

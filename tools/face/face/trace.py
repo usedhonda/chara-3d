@@ -44,4 +44,4 @@ def run(d,m,cfg):
         q[i][np.abs(C[i]-mid)>3.5]=np.nan
     return F,G,Y,q-c,FR
 if __name__=='__main__':
-    d=dict(np.load(sys.argv[1])); m=dict(np.load(sys.argv[2])); cfg=json.load(open(sys.argv[3])); F,G,Y,C,FR=run(d,m,cfg); d['Y'],d['C']=Y,C; d['front']=np.nanmedian(np.array(list(FR.values())),0); print('正面のあご',{int(y):[round(float(v),1) for v in d['front'][:,y-Y[0]]] for y in range(Y[0]+56,Y[-1]-6,12)}); np.savez_compressed(sys.argv[4],**d); f=m['f']; k=np.isfinite(C); print('読めた割合',{v:round(float(k[np.abs(f-v)<4][:,(Y>=Y[0]+54)&(Y<Y[-1]-17)].mean()),2) for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90)})
+    d=dict(np.load(sys.argv[1])); m=dict(np.load(sys.argv[2])); cfg=json.load(open(sys.argv[3])); F,G,Y,C,FR=run(d,m,cfg); d['Y'],d['C']=Y,C; d['front']=np.nanmedian(np.array(list(FR.values())),0); print('front jawline',{int(y):[round(float(v),1) for v in d['front'][:,y-Y[0]]] for y in range(Y[0]+56,Y[-1]-6,12)}); np.savez_compressed(sys.argv[4],**d); f=m['f']; k=np.isfinite(C); print('detection coverage',{v:round(float(k[np.abs(f-v)<4][:,(Y>=Y[0]+54)&(Y<Y[-1]-17)].mean()),2) for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90)})

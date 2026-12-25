@@ -1,6 +1,6 @@
 {
  "name": "coffee",
- "label": "コーヒーを淹れる",
+ "label": "Brew coffee",
  "seconds": 27,
  "fps": 60,
  "fit": 0.925,

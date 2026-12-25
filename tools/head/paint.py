@@ -1,12 +1,12 @@
 """正面の絵を、動く顔の部品に分ける。使い方: paint.py 作業フォルダー
-できる物: skin.png（髪・まつ毛・鼻の線を消し、かくれた肌とまゆを足した素顔）、layers.npz（白目・黒目・まつ毛・鼻の線の絵と範囲、正面の髪の抜き型）、paint.jpg（確かめの絵）"""
+できる物: skin.png（髪・まつ毛・鼻の線を消し、かくれた肌とまゆを足した素顔）、layers.npz（白目・iris・まつ毛・鼻の線の絵と範囲、正面の髪の抜き型）、paint.jpg（確かめの絵）"""
 import sys; from common import *
 
 def hairfront(A, C, M, cfg):
-    """正面の絵の髪（0/1）。髪の色は、おでこの上の髪から取る"""
+    """正面の絵の髪（0/1）。hair colorは、おでこの上の髪から取る"""
     f = gb(A, .8); L = f @ LUM; rb = f[..., 2] - f[..., 0]; h, w = L.shape; u = C['unit']; fx = C['fx']; ey = (C['eye']['L']['iris'][1] + C['eye']['R']['iris'][1]) / 2
     s = f[int(ey - 330 * u):int(ey - 250 * u), int(fx - 150 * u):int(fx + 150 * u)].reshape(-1, 3); ls = s @ LUM; hc = np.median(s[ls < np.percentile(ls, 70)], 0); sk = np.median(f[int(ey + 95 * u):int(ey + 105 * u), int(fx - 120 * u):int(fx + 120 * u)].reshape(-1, 3), 0)
-    # 髪の色と肌の色の、どちらに近いか（明るさと赤みで）
+    # hair colorとskin colorの、どちらに近いか（明るさと赤みで）
     v = np.stack([L, rb * 1.4], -1); a = np.array([hc @ LUM, (hc[2] - hc[0]) * 1.4]); b = np.array([sk @ LUM, (sk[2] - sk[0]) * 1.4]); t = ((v - a) @ (b - a)) / ((b - a) @ (b - a)); m = t < cfg.get('hair_t', .55)
     not_ = np.zeros((h, w), 'uint8')
     for e in 'LR':
@@ -28,7 +28,7 @@ def hairfront(A, C, M, cfg):
     return o, hc, sk
 
 def main(W):
-    H = load(W); cfg = H.get('paint', {}); C = curves(W); M = H['marks']; A = cv2.imread(W + '/art.png').astype('float32'); h, w = A.shape[:2]; u = C['unit']; L = A @ LUM; yy, xx = np.mgrid[:h, :w].astype('float32'); hair, hc, sk = hairfront(A, C, M, cfg); print('髪の色', hc.round(), '肌の色', sk.round())
+    H = load(W); cfg = H.get('paint', {}); C = curves(W); M = H['marks']; A = cv2.imread(W + '/art.png').astype('float32'); h, w = A.shape[:2]; u = C['unit']; L = A @ LUM; yy, xx = np.mgrid[:h, :w].astype('float32'); hair, hc, sk = hairfront(A, C, M, cfg); print('hair color', hc.round(), 'skin color', sk.round())
     J = np.array(C['jaw']); fx = C['fx']; top = J[:, 1].min(); face = polymask(np.r_[J, [[J[-1, 0] + 60 * u, top - 160 * u], [J[-1, 0] + 60 * u, 200 * u], [J[0, 0] - 60 * u, 200 * u], [J[0, 0] - 60 * u, top - 160 * u]]], h, w) > .5
     jd = np.full((h, w), 99., 'float32'); jl = np.zeros((h, w), 'uint8'); cv2.polylines(jl, [np.rint(J).astype(int)], False, 1, 1); jd = cv2.distanceTransform(1 - jl, cv2.DIST_L2, 5)
     skinlike = (A[..., 2] > sk[2] - 60) & (A[..., 2] - A[..., 0] > .45 * (sk[2] - sk[0])); nearhair = cv2.dilate(hair.astype('uint8'), el(int(11 * u) | 1)) > 0
@@ -39,7 +39,7 @@ def main(W):
     for e in 'LR': ring = np.array(C['eye'][e]['ring']); d = sdist(ring, 0, 0, w, h); cxm = ring[:, 0].mean(); hw = np.ptp(ring[:, 0]) / 2; eyez |= (d < 34 * u) & (np.abs(xx - cxm) < hw * 1.02)
     side = np.abs(xx - (M['mouthL'][0] + M['mouthR'][0]) / 2) > abs(M['mouthL'][0] - M['mouthR'][0]) / 2 + 45 * u; ln = bh & ~eyez & (near & (yy < M['nose_y'] + 20 * u) | nearw & side & (yy > M['nose_y'] + 20 * u)); ok &= ~(cv2.dilate(ln.astype('uint8'), el(int(7 * u) | 1)) > 0)
     clean = ok & skinlike; lay = {}
-    # まつ毛・白目・黒目
+    # まつ毛・白目・iris
     for e in 'LR':
         E = C['eye'][e]; ring = np.array(E['ring']); s = 1 if e == 'L' else -1; nx, ny, ox, oy = E['corner']; wd = abs(ox - nx); x0, x1 = int(min(nx, ox) - .34 * wd), int(max(nx, ox) + .34 * wd); y0, y1 = int(ring[:, 1].min() - .36 * wd), int(ring[:, 1].max() + .16 * wd); I = A[y0:y1, x0:x1]; d = sdist(ring, x0, y0, x1 - x0, y1 - y0); gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); q = (gx - nx) * s / wd; P = ring[np.argsort(ring[:, 0])]; cen = np.interp(gx, [ring[:, 0].min(), ring[:, 0].max()], [ring[ring[:, 0].argmin(), 1], ring[ring[:, 0].argmax(), 1]])
         g, tp = map(np.array, E['lashtop']); al = np.clip((sk[2] - 40 - I[..., 2]) / 80, 0, 1); zone = (d > -1.2) & (gy > np.interp(gx, g, tp) - 5) & (gx > g[0] - 4) & (gx < g[-1] + 4) & ((gy < cen + .10 * wd)); al = al * zone; n, l, st, _ = cv2.connectedComponentsWithStats((al > .25).astype('uint8')); k = l == 1 + np.argmax(st[1:, 4]); al *= cv2.dilate(k.astype('uint8'), np.ones((5, 5), 'uint8')) > 0
@@ -58,7 +58,7 @@ def main(W):
     a = np.minimum(1, gb(cv2.erode(keep.astype('uint8'), el(3)).astype('float32'), 1.1))[..., None] * keep[..., None]; T = A * a + base * (1 - a)
     # 髪のふちに残った小さな点や短い線をならす（目・口・まゆ・鼻のまわりは触らない）
     med = np.dstack([cv2.medianBlur(T[..., i].clip(0, 255).astype('uint8'), int(41 * u) | 1) for i in range(3)]).astype('float32'); sp = np.abs(gb(T - med, .8)).max(-1) > 7; lipz = polymask(np.array([[M['mouthL'][0] - 30 * u, M['mouthL'][1] - 40 * u], [M['mouthR'][0] + 30 * u, M['mouthR'][1] - 40 * u], [M['mouthR'][0] + 30 * u, M['chin_y']], [M['mouthL'][0] - 30 * u, M['chin_y']]]), h, w) > .5; spz = (cv2.dilate(hair.astype('uint8'), el(int(61 * u) | 1)) > 0) & ~eyez & ~lipz & ((yy < M['nose_y'] + 20 * u) | side); sp = gb(cv2.dilate((sp & spz).astype('uint8'), el(int(9 * u) | 1)).astype('float32'), 2.)[..., None].clip(0, 1); T = T * (1 - sp) + (med + tile * .8) * sp
-    e = C['brow']['seen']; o = 'R' if e == 'L' else 'L'; m = bm[e]; vis = (m > .6) & ~hair & (cv2.dilate(hair.astype('uint8'), el(5)) == 0) & (L < 150); col = np.median(A[vis], 0); bc = pushpull(A, vis & (cv2.erode((m > .9).astype('uint8'), el(3)) > 0)); bc = np.where(vis[..., None], A, bc + tile * 1.5); ma = gb(m, .8)[..., None]; print('まゆの色', col.round())
+    e = C['brow']['seen']; o = 'R' if e == 'L' else 'L'; m = bm[e]; vis = (m > .6) & ~hair & (cv2.dilate(hair.astype('uint8'), el(5)) == 0) & (L < 150); col = np.median(A[vis], 0); bc = pushpull(A, vis & (cv2.erode((m > .9).astype('uint8'), el(3)) > 0)); bc = np.where(vis[..., None], A, bc + tile * 1.5); ma = gb(m, .8)[..., None]; print('brow color', col.round())
     P = np.array(C['brow'][e]); Q = np.array(C['brow'][o]); dy = float((Q - (P * [-1, 1] + [2 * fx, 0]))[:, 1].mean()); F = np.float32([[-1, 0, 2 * fx], [0, 1, dy]]); layer = np.dstack([bc, ma]); fl = cv2.warpAffine(layer, F, (w, h), flags=cv2.INTER_LINEAR)
     for q in (layer, fl): T = T * (1 - q[..., 3:]) + q[..., :3] * q[..., 3:]
     cv2.imwrite(W + '/skin.png', T.clip(0, 255).astype('uint8')); np.savez_compressed(W + '/layers.npz', hair=hair, haircol=hc, skincol=sk, **lay)

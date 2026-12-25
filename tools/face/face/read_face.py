@@ -41,9 +41,9 @@ def face_angle(d,cfg,lim=80):  # 顔の中の点だけで求めた、顔の本�
 def face_mask_front(f,cfg):
     k=skin(f,cfg['skin']).astype('uint8'); n,l,st,c=cv2.connectedComponentsWithStats(k); y,x=cfg['nose_y'],f.shape[1]//2; w=[(l[y-15:y+16,x-25:x+26]==i).sum() for i in range(1,n)]; return l==1+int(np.argmax(w))
 if __name__=='__main__':
-    cfg=json.load(open(sys.argv[1])); t=time.time(); d=read(cfg); o=d['o']; fa,fXZ,fR,ftr=face_angle(d,cfg); print('顔の点',len(ftr),'ずれ中央',round(float(np.median(fR)),2),'全体の角度→顔だけの角度',{v:round(float(fa[int(np.argmin(np.abs(d['a']-v)))]),1) for v in (15,30,45,60,75,-15,-30,-45,-60,-75)})
+    cfg=json.load(open(sys.argv[1])); t=time.time(); d=read(cfg); o=d['o']; fa,fXZ,fR,ftr=face_angle(d,cfg); print('facial points',len(ftr),'median error',round(float(np.median(fR)),2),'overall angle → face-only angle',{v:round(float(fa[int(np.argmin(np.abs(d['a']-v)))]),1) for v in (15,30,45,60,75,-15,-30,-45,-60,-75)})
     np.savez_compressed(sys.argv[2],a=d['a'],Y=d['Y'],C=d['C'],c=d['c'],XZ=o['XZ'],R=o['R'],s=np.array([s for s,_ in o['tr']]),n=np.array([len(p) for _,p in o['tr']]),P=np.concatenate([p for _,p in o['tr']]),fa=fa,fXZ=fXZ,fR=fR,fs=np.array([s for s,_ in ftr]),fn=np.array([len(p) for _,p in ftr]),fP=np.concatenate([p for _,p in ftr]))
-    k=np.isfinite(d['C']); print('コマ',len(d['a']),'輪郭が読めた割合',{f'{v}度':round(float(k[np.abs(d['a']-v)<4].mean()),2) for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90)},round(time.time()-t,1),'秒')
+    k=np.isfinite(d['C']); print('frames',len(d['a']),'silhouette detection coverage',{f'{v}°':round(float(k[np.abs(d['a']-v)<4].mean()),2) for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90)},round(time.time()-t,1),'s')
     r=[]
     for v in cfg.get('show',[15,30,45,60,75,90,-15,-30,-45,-60,-75,-90]):
         i=int(np.argmin(np.abs(d['a']-v))); f=d['F'][i].copy(); f=cv2.resize(f,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)

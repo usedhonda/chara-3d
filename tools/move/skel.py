@@ -1,5 +1,5 @@
 """VRM の骨組みを読み、手足の先の位置から関節の角度を求める。
-座標は VRM と同じ m（x 本人の左＋、y 上＋、z 前＋）。回転はすべて「Tの形 = 0」を基準にした世界での向き"""
+座標は VRM と同じ m（x 本人の左＋、y 上＋、z 前＋）。回転はすべて「T-pose = 0」を基準にした世界での向き"""
 import json, struct, numpy as np
 from scipy.spatial.transform import Rotation as R
 SG = dict(left=1, right=-1); I = R.identity()

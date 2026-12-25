@@ -1,29 +1,32 @@
-# 0 準備
+# 0. Setup
 
-最初の1回だけ。`$S` = このスキルのフォルダー（SKILL.md がある所）。
+Do this once. `$S` is the skill directory containing `SKILL.md`.
 
-1. `Python 3.12`（3.11〜3.13）、`ffmpeg`、`Node.js 22 以上`、`Google Chrome` を入れる。Mac なら `brew install python@3.12 ffmpeg node`。**Mac に初めから入っている `python3` は古くて動かない。** Chrome は画面を出さずに撮影に使う。
-2. 専用の環境を作る。
-   ```
+1. Install Python 3.12 (3.11–3.13 are supported), FFmpeg, Node.js 22 or newer, and Google Chrome. On a Mac, run `brew install python@3.12 ffmpeg node`. The Python bundled with macOS is too old. The capture tools use Chrome in headless mode.
+2. Create a dedicated Python environment.
+   ```sh
    python3.12 -m venv ~/.chara-3d
    ~/.chara-3d/bin/pip install -r "$S/tools/requirements.txt"
    export PY=~/.chara-3d/bin/python
    ```
-3. `(cd "$S/tools/view" && npm ci)`
-4. `PY=$PY bash "$S/tools/check-env.sh"` が「合格」になる。
+3. Run `(cd "$S/tools/view" && npm ci)`.
+4. Run `PY=$PY bash "$S/tools/check-env.sh"` and confirm it passes.
 
-## 作業フォルダーの形
+## Working directory layout
 
-キャラクター1人につき1つ。以後の手順書の `$W` はここ。
+Create one directory per character. The remaining guides call it `$W`.
 
 ```
-$W/in/     face.png（頭の正方形）  turn.mp4（一周動画）  front.png（正面の全身）  body.mp4（全身の一周動画）  side.png back.png（そこから取った横と後ろ）
-$W/face/   3 顔の立体        $W/head/   4 頭
-$W/body/   5 体と組み立て    $W/move/   6 動き      $W/out/    渡す物
+$W/in/     face.png (square head crop), turn.mp4 (head turntable)
+           front.png (full-body front view), body.mp4 (full-body turntable)
+           side.png and back.png (frames extracted from the full-body video)
+$W/face/   Stage 3: face geometry    $W/head/   Stage 4: head
+$W/body/   Stage 5: body and assembly
+$W/move/   Stage 6: motion          $W/out/    deliverables
 ```
 
-`$W/in/` は受け取った物。作業中は書きかえない。
+Keep the received inputs in `$W/in/` intact while working.
 
-動作を確かめたのは macOS（Apple silicon、Python 3.12、Node 26、Chrome）だけ。Linux と Windows は未確認。
+The workflow has been tested on Apple silicon macOS with Python 3.12, Node 26, and Chrome. Linux and Windows are untested.
 
-記号 `$S` `$W` `$PY` の場所には、空白を入れない（手順書の命令は、空白のない場所を前提にしている）。命令ごとに変数が消える環境では、毎回先頭で `export` する。
+Use paths without spaces for `$S`, `$W`, and `$PY`. The commands in the guides assume this. If your shell environment resets variables between commands, export them at the start of each command.

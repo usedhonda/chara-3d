@@ -1,82 +1,81 @@
-# 症状の表
+# Troubleshooting
 
-崩れを見つけたら、直す前にここを引く。左が見えたもの、真ん中が、前に本当の原因だったもの。どれも実際に起きた。
+Look up a defect here before adjusting parameters. The causes below were observed in prior builds.
 
-## 顔と髪
+## Face and hair
 
-| 症状 | 本当の原因 | 直し方 |
+| Symptom | Observed cause | Correction |
 |---|---|---|
-| 顔が平らに見える | 輪郭だけを合わせていた | 段階3の検査を飛ばしていないか。目印の目じり・口のはしを読み直す |
-| 鼻が回すと合わない | 正面の絵から鼻を読んだ | 左右30・45度のコマごとに鼻先を読む（段階3の3） |
-| 片側だけ、奥のほおが合わない | 絵の顔が少し傾いている | `straighten.py`。合格しているときは直さない |
-| ななめで鼻が2つに見える | 鼻の線が、肌に貼られたまま | `paint.jpg` で鼻の線が消えているかを見る |
-| 鼻が刃、口に段 | 鼻の強さや硬さの数字をいじった | 数字を元へもどし、目印を読み直す |
-| まゆが線だけ残る、位置がずれる | `browL`/`browR` を書き忘れた、前髪の下を読んだ | 見えているほうのまゆを読む（段階4の2） |
-| 髪のすき間から背景が見える | `look.py` の絵で見ている | VRM の撮影で見る。そこでも見えるなら、動画の髪がゆれている（段階2へ） |
-| 黒目が上へずれる、黒くつぶれる | 黒目の下が明るい色で、肌とまちがえた | 道具で直してある。出たら、黒目の下のはしが肌より明るくないかを見る |
-| 目のふちが片方だけ小さい | 前髪が目にかかっている | 道具が、反対の目の形を使う。2つともかかっていたら、目の見える絵を選び直す |
-| 頭のてっぺんや髪に、肌色や穴 | 髪の明るいつやを、肌とまちがえた | 道具で直してある。`hair.jpg` で残っていたら上位モデルへ |
-| 首飾りやえりが、髪とつながる | どちらも暗い色 | `head.json` に `"hull": {"tip": 毛先の y}`（段階4の5） |
-| 45度から見ると、鼻やほおに縦の線 | 面を急に内側へ入れた段差 | 正面と30度では見えない。45度と一周で見る。出たら上位モデルへ |
-| 笑顔からウィンクへ移る間、目が開く | VRM の `overrideBlink` が、まばたきを止めている | アプリで重ねるなら `none` にし、重なりを自分で片づける |
-| 目を強く下げると、まつ毛の下が一直線 | 目の絵の、動かせる広さが足りない | いまの限界。下を見る量を減らし、頭を下げる |
-| ほおに、うすい線の切れはし | 顔にかかる細い髪の束の跡 | 道具で消してある。太い束が残ったら上位モデルへ |
-| あごの下に黒い線や三角 | 顔の外の線が、あごの裏へ回った | 道具で直してある。出たら `jaw_rise` を0にしていないかを見る |
-| 笑顔が気持ち悪い | 口だけを引いて、目が笑っていない。数式で口のはしを引っぱっている | 表情は顔全体で作る。先に絵で笑顔を描き、下まぶた・まゆ・口の線を測って写す（道具の `happy`・`laugh`・`joy` はそうして作ってある）。形を変えたい時は上位モデルへ |
-| 口を開けると、線だけ残る | 線と肌が別々に動いている | 道具で直してある。出たら上位モデルへ |
-| 横を見ても、こっちを見ているように見える | 瞳のすべる量が足りない | 上位モデルへ |
+| The face looks flat | The fit used the silhouette alone. | Check that stage 3 validation ran. Reread the outer eye and mouth corner landmarks. |
+| The nose looks wrong as the head rotates | The nose was measured from the front illustration. | Read the nose tip from each 30° and 45° frame on both sides (stage 3, step 3). |
+| The far cheek is off on one side | The face in the illustration is slightly tilted. | Try `straighten.py` if validation fails. |
+| The nose looks doubled at an angle | The original nose outline is still on the skin texture. | Check `paint.jpg` for remaining nose lines. |
+| The nose looks sharp as a blade, or the mouth has a step | The nose strength or hardness was changed. | Restore defaults and reread the landmarks. |
+| Only the eyebrow outlines remain, or the brows are offset | `browL` or `browR` was omitted, or a hidden brow was measured under the fringe. | Read the visible brow (stage 4, step 2). |
+| The background shows through gaps in the hair | The preview came from `look.py`. | Check a rendered VRM view. Gaps that persist may come from hair movement in the turntable (stage 2). |
+| The irises shift upward or become solid black | A bright lower iris was classified as skin. | This is handled by the tools. If it recurs, check whether the lower iris edge is lighter than the skin. |
+| One eyelid outline is smaller | Hair covers one eye. | The tool uses the opposite eye. Choose a reference with visible eyes if both are obscured. |
+| Skin-colored patches or holes appear in the hair or crown | Highlights were classified as skin. | This is handled by the tools. Escalate if the defect remains in `hair.jpg`. |
+| Hair merges with a collar or necklace | Both are dark. | Set `"hull": {"tip": y}` in `head.json`, with the y-coordinate of the hair tip (stage 4, step 5). |
+| A vertical line appears on the nose or cheek at 45° | The surface recedes too suddenly. | Check at 45° and in a full turn. It may be invisible head-on and at 30°. Escalate if present. |
+| The eye opens during a smile-to-wink transition | VRM `overrideBlink` suppresses the blink. | Use `none` for app-controlled layering and resolve overlaps in the app. |
+| A straight line appears beneath the lashes at strong downward gaze | There is too little room for the eye artwork to move. | Reduce downward gaze and tilt the head down. |
+| A thin fragment appears on the cheek | It is a trace from a strand across the face. | The tool removes thin strands. Escalate for remaining thick strands. |
+| A black line or triangle appears under the chin | The outline wraps under the chin. | This is handled by the tools. Check that `jaw_rise` was not set to zero if it recurs. |
+| The smile looks unnatural | The mouth moved without the eyes, or the corners were pulled too far. | Coordinate the lower lids, brows, and mouth. Use a drawn reference to guide custom shapes. Escalate changes to the default `happy`, `laugh`, or `joy` presets. |
+| An outline remains as the mouth opens | Skin and outline move separately. | The tool handles this. Escalate if it recurs. |
+| The character still looks at the camera when looking sideways | There is too little iris travel. | Escalate to the coordinating model. |
 
-## 体と服
+## Body and clothes
 
-| 症状 | 本当の原因 | 直し方 |
+| Symptom | Observed cause | Correction |
 |---|---|---|
-| 体が太く、ずっしり見える | 横から見た太ももや胸の厚み | 横の絵を見直す（段階2の全身の動画） |
-| 靴のつま先が上へとがる | 動画が少し上から見ていて、奥の靴が手前の靴の上に写っている | 道具で直してある（`draft.py` が「奥の足が写っている」と出す）。出たら `sides.py` でコマを選び直す |
-| 前掛けの後ろに黒い丸、腰から下が板のように平ら | 前掛けが後ろまで回った服なのに、脚と布が同じ所にある | 道具で直してある（「前掛けは後ろまで回っている」と出す） |
-| 頭が大きい、5頭身になった | 顔のアップだけを渡して、全身や横・後ろを静止画で描かせた | 全身は、正面の全身の絵から一周動画で取る（段階2の B） |
-| 片側だけの飾りが、両側に付く | 一周動画の指示文に、見える秒を書いていない | 段階2の「左右で違う服」 |
-| ひじを強く曲げると、そで口に肌色の丸 | 腕がそでの外へ出る | いまの限界。曲げを浅くする |
-| 腕を曲げると、手首やそで口に切れ目 | `cuff` と `wrist` の読み違い | 2つを読み直す |
-| えりに線が二重に出る | `collar_tip` が、絵の先からずれている | えりの先の真上を読む |
-| 胸当ての角に、白い切れこみ、緑のにじみ | `bib_corner` か `side` のずれ | 胸当ての線の真上を読む |
-| 脚を上げると、エプロンから脚が出る | ひざの高さか、すその高さの読み違い | `knee_y`・`apron_hem_y` を読み直す |
-| 腰ひもの両はしに、白いすき間 | 目印の `side` のいちばん下が、腰ひもより外 | 腰ひものすぐ上のふちを読む |
-| 肩ひもが途切れる、そでを線が横切る | 部品の重なる順と、線の出し方 | 道具で直してある。出たら上位モデルへ |
-| 毛先が平らに切れて見える | 毛先を1つの高さで切っている | 道具で直してある（毛先は束ごとに長さがちがう） |
-| 指が短く太い、付け根がくっつく | 手の形の太さ | 道具で直してある。絵の手と `hand` の絵を並べて見る |
-| 服のふちに、茶や白の点 | 布の色を、しわや線の上で取った | `colors` を平らな所から |
+| The body looks bulky | Thigh or chest depth is too large. | Revisit the side view from the stage 2 full-body turntable. |
+| The toes of the shoes point up | The camera was slightly elevated and caught the far shoe above the near one. | If `draft.py` detects a visible far foot, try a different source frame using `sides.py`. |
+| A dark spot appears behind the apron, or the lower body looks flat | The apron wraps around the back and overlaps the legs. | The tool detects and handles a wraparound apron. |
+| The head is oversized and the figure is five heads tall | The full-body, side, and rear views came from a head close-up. | Make the full-body turntable from the full-body front reference (stage 2, part B). |
+| A one-sided accessory appears on both sides | The turntable prompt did not specify when it should be visible. | See stage 2 on asymmetric clothing. |
+| A skin-colored spot appears in the cuff with a deeply bent elbow | The arm emerges through the sleeve. | Reduce the elbow bend. |
+| The wrist or cuff splits when the arm bends | `cuff` or `wrist` was misread. | Reread both landmarks. |
+| The collar has a double outline | `collar_tip` is off the tip in the illustration. | Place the landmark directly on the tip. |
+| The bib corner has a white notch or green bleed | `bib_corner` or `side` is offset. | Read directly on the bib outline. |
+| The leg pokes through the apron when raised | The knee height or hem height was misread. | Reread `knee_y` and `apron_hem_y`. |
+| White gaps appear at the ends of the waist tie | The lowest `side` point is outside the tie. | Read the edge just above the tie. |
+| A shoulder strap is cut off, or a line crosses the sleeve | Parts overlap in the wrong order or their outlines show through. | The tool handles this. Escalate if it recurs. |
+| Hair ends look cut straight across | The strands were trimmed at one height. | The tool cuts each strand to its own length. |
+| Fingers look short, thick, or fused at the base | The hands were modeled too thick. | Compare the source hand with the `hand` render. |
+| Brown or white dots line an edge of clothing | Colors were sampled from wrinkles or outlines. | Sample `colors` from flat areas. |
 
-## 動き
+## Motion
 
-| 症状 | 本当の原因 | 直し方 |
+| Symptom | Observed cause | Correction |
 |---|---|---|
-| ひな形が、別の体で不合格になる | 腕の長さがちがう | 遠い物から順に、体へ2cmずつ寄せる |
-| ひじが胴の中に入る | 物が体に近すぎる | 物を前へ2cm、外へ3cm |
-| 手が物から離れる | 台本の `from`・`to` が、物の動く時間とずれている | 物が動く時間を `from`〜`to` の中に入れる |
-| 指が宙に浮く、物を突き抜ける | 指の角度を手で決めている | 角度は書かない。`grip` に物の名前だけを書き、道具に計算させる |
-| 指が4本触れない | 取っ手のすきまが狭い、台やほかの物が近い | 検査に出た直し方のとおり。自分で作った形なら、06 の「表にない物」の寸法へ |
-| 注ぐ時に手首が折れる | 注ぎ口が真横を向いている | 注ぐ間の `yaw` を30前後へ（検査が行ごと出す） |
-| 目が動かない | 視線の設定が骨になっていない | `light.py` の「目の骨で視線が動く」が○か見る。`shots.py … gaze` で、左右上下を見た顔を撮る |
-| 物が、手より先に浮く | `from` より前に、物が動き始めている | `from` を0.05秒以上早くする |
-| 手が、ほかの道具を通りぬける | 手の通り道に物がある | `reach` を0.3秒のばす、物を4cmはずす |
-| お湯がななめに落ちる、注ぎ口と一緒に揺れる | 注ぎ口と器を線で結んでいる | 道具で直してある（1滴ずつ、出た所から重さで落とす）。器の口から外れたら、注ぎ口を真上へ寄せる。注ぎ口を回す速さは1秒に0.5周まで |
-| 注ぐ器の中の液が、器と一緒に傾く | 液の面を器に固定している | 道具で直してある（面は水平のまま） |
-| 歩くと足がすべる | カメラが人物を追っていて、床が動いて見える | `FOLLOW=0` の止めたカメラで撮って確かめる |
-| 動画が平らに見える、3Dに見えない | 正投影で撮っている。横から見るだけのカメラ | `film.py … show`（透視投影）。90度以上回りこむカットを入れる |
-| 道具だけが1コマ飛ぶ | くり返しの継ぎ目で、体と道具の周の数え方がちがう | 道具で直してある（`lap` で両方を決める） |
-| 顔の大写しが、絵の顔とちがって見える | ななめ上や、広い角度のレンズで近づいている | 正面の近くから、60〜70mm で撮る |
-| 横からの動画で、画面の外へ出る | 撮る秒数が長い | `SECONDS_` を短く |
+| A template fails with another body | Arm length differs. | Start with the most distant prop and move props 2 cm at a time toward the body. |
+| The elbow passes into the torso | The prop sits too close. | Move it 2 cm forward and 3 cm outward. |
+| The hand leaves the object | `from` and `to` do not match the object's motion. | Fit the moving interval inside `from` through `to`. |
+| Fingers float or pass through a prop | Angles were specified manually. | Put only the object name in `grip` and let the solver calculate angles. |
+| Fewer than four fingers make contact | The handle opening is narrow or nearby objects obstruct the grip. | Follow the validator's advice. For new props, use the stage 6 dimensions for unlisted objects. |
+| The wrist bends awkwardly during a pour | The spout points directly sideways. | Adjust `yaw` during the pour to around 30°. The check reports where. |
+| The eyes do not move | Gaze is configured without eye bones. | Check the bone-driven gaze line from `light.py` and render left, right, up, and down with `shots.py … gaze`. |
+| A prop floats before the hand reaches it | It starts moving before `from`. | Advance `from` by at least 0.05 seconds. |
+| The hand passes through another prop | Something blocks the reach path. | Extend `reach` by 0.3 seconds and move the prop 4 cm aside. |
+| Hot water falls diagonally or sways with the spout | The stream was drawn from the spout to the container as a straight line. | The tool drops each particle under gravity from its release point. If the water misses, move the spout over the opening. Limit spout rotation to half a turn per second. |
+| The liquid surface tips with its container | Its surface is attached to the container. | The tool keeps the surface horizontal. |
+| The feet appear to slip when walking | A following camera makes the floor appear to move. | Capture a test with a fixed camera using `FOLLOW=0`. |
+| The scene looks flat | The shot is orthographic or entirely in profile. | Use perspective via `film.py … show`. Add a shot that orbits at least 90°. |
+| A prop jumps for one frame | Body and props use different loop counts. | The tools use `lap` for both. |
+| A face close-up differs from the source | The camera is high and oblique or too close with a wide lens. | Shoot near head-on with a 60–70 mm lens. |
+| The character leaves the frame in a side shot | The shot runs too long. | Reduce `SECONDS_`. |
+| Striking, blocking, or falling looks wrong | — | See the [fighting guide](09-fight.md). |
+| A hand pose looks wrong on DJ gear | — | See the [DJ guide](10-dj.md). |
 
-| 当てる・受ける・倒れる動きの崩れ | – | `09-fight.md` の表 |
-| 機材を操作する手の崩れ | – | `10-dj.md` の表 |
+## Workflow
 
-## 作業の進め方
-
-| 症状 | 本当の原因 | 直し方 |
+| Symptom | Observed cause | Correction |
 |---|---|---|
-| 直すたびに、合格していた所が崩れる | 合格のあとも直し続けている | 合格したら止まる。直す前の版を残す |
-| 数字は合格なのに、見ると変 | 検査が、その性質を測っていない | 大きな絵で見て、表に1行足す |
-| 真っ白な絵が撮れる | 写す範囲を m で書いた | 範囲は全身の絵の画素で書く |
-| 命令が「ファイルが無い」で止まる | 前の命令で場所が変わった | 毎回、全部の場所から書く |
+| Each fix breaks an area that already passed | Tuning continued past the pass threshold. | Stop when the stage passes, and keep the previous version. |
+| The numbers pass but the result looks wrong | The check does not measure that property. | Inspect full-size output and record the issue here. |
+| The rendered image is entirely white | The framing range was supplied in meters. | Supply the range in pixels from the full-body image. |
+| A command fails with “file not found” | A previous command changed the working directory. | Include the full paths or explicitly set the working directory for each command. |
 
-ここに無い崩れを直したら、この表に1行足す。
+Add one row when you fix a previously undocumented defect.

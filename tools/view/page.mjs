@@ -13,6 +13,6 @@ const one = async j => {
   const send = (method, params = {}) => new Promise(r => { q[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url });
   let ok = false; for (let i = 0; i < 200 && !ok && !err.length; i++) { await wait(200); ok = (await send('Runtime.evaluate', { expression: '!!window.chara && !document.querySelector("#msg")' })).result?.value; }
-  await wait(300); const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, name + '.png'), Buffer.from(s.data, 'base64')); if (!ok || err.length) bad++; console.log(name, ok ? '表示できた' : '表示できない', err.slice(0, 3).join(' | ')); ws.close();
+  await wait(300); const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(out, name + '.png'), Buffer.from(s.data, 'base64')); if (!ok || err.length) bad++; console.log(name, ok ? 'rendered successfully' : 'render failed', err.slice(0, 3).join(' | ')); ws.close();
 };
 await Promise.all(jobs.map(one)); P.kill(); await wait(300); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); process.exit(bad ? 1 : 0);

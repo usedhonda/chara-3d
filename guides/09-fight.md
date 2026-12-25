@@ -1,9 +1,8 @@
-# 9 格闘
+# 9. Fighting motions
 
-目的: できた `chara.vrm` に格闘の動き35本を移し、ゲームで使える形（動き、技の表、標準形式）で渡す。
-担当: A は下位モデル。B（2人を戦わせる）は上位モデルの設計が要る。2人用のプログラムは入っていない。
+Retarget 35 fighting animations to the finished `chara.vrm` and deliver clips, a move table, and a standard animation format. A worker model can handle part A. A two-character fight in part B requires design by the lead model. The skill includes no two-character fight program.
 
-## A 1人分の動きを作る（下位モデル）
+## A. Build motions for one character
 
 ```
 $PY $S/tools/move/fight.py $W/out/chara.vrm $W/fight
@@ -12,65 +11,68 @@ $PY $S/tools/move/film.py  $W/out $W/out/chara.vrm $W/fight/kick_front.clip.json
 $PY $S/tools/move/film.py  $W/out $W/out/chara.vrm $W/fight/kick_front.clip.json $W/fight/kick_front.mp4 show
 ```
 
-1行目は数秒で終わり、1本ずつ「合格」か「不合格」と出る。**不合格の技は、数字をいじらず外す。** 腕や胴の太さによって1〜2本出ることがある（回転飛びげりと突き上げで、腕が胴に入った例がある）。似た技で代える。
-使う技を全部 `sheet` で撮って見る。手足が服や体を突き抜けていないか、倒れた体が床に沈んでいないか。前掛けやすそは、脚を上げると割れる。形どおりなので直さない。
+The first command takes a few seconds and reports a pass or fail for each move. **Omit failed moves and substitute similar passing moves.** One or two may fail depending on the width of the arms and torso. For example, the spinning jump kick and uppercut have caused an arm to clip through the torso.
 
-| 役 | 動き |
+Render and inspect a `sheet` for every move you intend to use. Check whether limbs pass through clothes or the body, and whether the character sinks into the floor when falling. The apron or hem opens as a leg lifts. Keep that behavior.
+
+| Category | Moves |
 |---|---|
-| 立つ・動く | `stance` `stance_low` `walk_f` `walk_b` `dash` `backstep` `step_left` `step_right` |
-| 突き | `jab` `cross` `hook` `upper` `punch_combo` `punch_step` `lunge` |
-| けり | `kick_low` `kick_front` `kick_front_high` `kick_side` `kick_round_right` `kick_round_left` `kick_spin` `kick_jump` `sweep` |
-| 守る | `block` `duck` |
-| 受ける | `hit_head` `hit_belly` `hit_leg` `stagger` `blow` |
-| 倒れる・起きる | `down` `swept` `getup` |
-| 決め | `win` |
+| Stance and movement | `stance` `stance_low` `walk_f` `walk_b` `dash` `backstep` `step_left` `step_right` |
+| Punches | `jab` `cross` `hook` `upper` `punch_combo` `punch_step` `lunge` |
+| Kicks | `kick_low` `kick_front` `kick_front_high` `kick_side` `kick_round_right` `kick_round_left` `kick_spin` `kick_jump` `sweep` |
+| Defense | `block` `duck` |
+| Reactions | `hit_head` `hit_belly` `hit_leg` `stagger` `blow` |
+| Falls and recovery | `down` `swept` `getup` |
+| Victory | `win` |
 
-できる物:
-- `名前.clip.json` … このスキルのページと撮影で使う形。毎秒60コマ
-- `moves.json` … 技の表。`startup`（当たり始めるまでのコマ）、`active`（当たるコマの始めと終わり）、`peak`（いちばん伸びたコマ）、`recovery`（もどりのコマ）、`limb`（当てる手足）、`hit`（その時の位置 m）、`reach`（腰から届く距離 m）、`height`（当たる高さ m）、`travel`（進む距離 m）。**どれも、このキャラの体で測った数字**
-- `vrma/名前.vrma` … VRM アニメーション（標準形式）。VRM 1.0 を読めるゲームやアプリが、別の VRM にも当てられる。公式の読みこみ部品（three-vrm-animation）で、元の動きと一致するのを確かめた。Unity などのゲームエンジンの中では確かめていない
+Outputs:
 
-`moves.json` の数字は、体の形から測った出発点。攻撃力、のけぞりの長さ、キャンセルなど、遊びの強さはゲーム側で決める。`active` は手足が8割以上伸びている間なので、ゲームではもっと短くしてよい。
+- `<move>.clip.json` holds the 60 fps animation for this skill's viewer and renderer.
+- `moves.json` records `startup` (frames before the first active frame), `active` (first and last active frames), `peak` (frame at maximum extension), `recovery` (return frames), `limb` (striking limb), `hit` (contact position in m), `reach` (distance from the hips in m), `height` (contact height in m), and `travel` (distance moved in m). **Measurements are specific to this character.**
+- `vrma/<move>.vrma` uses the standard VRM Animation format. A game or app with VRM 1.0 and VRM Animation support can apply it to another VRM character. The official `three-vrm-animation` loader reproduced the original motion in testing. Unity and other game engines have not been tested.
 
-元の動きは、CMU の人の記録と、手で付けた物。**公開する物に、次の文を書く**:
-`The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.`
+Use `moves.json` as a starting point. Set damage, hit stun, cancels, and other balance properties in the game. `active` covers the interval where the limb is at least 80% extended. A game can use a shorter window.
 
-## B 2人を戦わせる（上位モデル）
+The motion library combines CMU motion capture and hand-keyed animations. **Include this credit when publishing material that uses the data:**
 
-前に2人の対決と、曲に合わせて戦うゲームを作って、効いた順番:
+> The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-1. **立つ間合いは、技ごとに測って決める。** 受け手を構えで立たせ、`reach` と `height` から、手足の先が顔・胸・腹・すねに触れるいちばん遠い距離を探す。1つの間合いを全部の技に使うと、空振りか、めりこみになる。体の中心どうしは0.76〜0.78mより近づけない。
-2. **当たる瞬間の姿勢を先に解く。** 当たるコマの手足を、相手の当たる点へ寄せる。足りない分は腕や脚をのばさず、腰ごと踏みこむ。そのあと、前後のコマを少しずつ近づける。その場で毎コマ追いかけると、1コマだけ飛ぶ。
-3. **当たった点は、その場に固定する。** 吹き飛ぶ相手を、手足が追いかけない。
-4. **受けた側は、当たったコマから動き出す。** 顔・腹・脚のどこに当たったかで `hit_*` を選び、強い技は `blow` か `down`。「けられた時に体が回るくらい派手に」と言われて直した。飛ばす時は大きく。
-5. **つなぎは、構えを通す。** どの動きも `stance` に近い形で始まり終わる。0.1〜0.2秒で混ぜる。腰の向きが180度近く変わる所は、回る向きを腰だけ固定する。手足まで固定すると、関節が逆に回る。
-6. **止め（ヒットストップ）は、曲に合わせるゲームでは使わない。** 音とずれる。画面のゆれと、決めの1回だけのスローにする。
-7. **カメラは派手に。** 横から見るだけの時間を短くし、寄る、追う、低い所から見上げる、回りこむ。当たる瞬間は、体のかげにしない。
+## B. Animate a fight between two characters
 
-### 検査の線（全コマで測る）
+This order worked in earlier two-character demos and a rhythm fighting game:
 
-| 測る物 | 線 |
+1. **Measure starting range separately for each move.** Put the receiver in a fighting stance and use `reach` and `height` to find the farthest distance at which the attacking limb touches the face, chest, abdomen, or shin. A shared range across moves causes whiffs or clipping. Keep the body centers at least 0.76–0.78 m apart.
+2. **Solve the impact pose first.** Align the striking limb with the receiver's contact point on the impact frame. Add a step driven by the hips if the limb falls short. Then ease into and out of the pose over neighboring frames. Retargeting independently every frame can cause a one-frame jump.
+3. **Lock the contact position in world space.** Keep the striking limb from following an opponent during knockback.
+4. **Start the receiver's reaction on the impact frame.** Choose a `hit_*` clip for the point of contact and use `blow` or `down` for a heavy strike. Give strong hits enough rotation and travel to sell the impact.
+5. **Transition through the stance.** Each clip starts and ends close to `stance`. Blend for 0.1–0.2 seconds. When the hips turn close to 180°, fix the direction of rotation at the hips only. Constraining the limbs as well can make joints rotate the wrong way.
+6. **Keep rhythm-game animation on the beat.** Use screen shake for impacts and reserve slow motion for one finishing hit. Hit stop can desynchronize the action and music.
+7. **Move the camera.** Mix close-ups, tracking, low angles, and orbits. Keep the contact point visible at impact and limit time spent on static side views.
+
+### Measure every frame
+
+| Check | Limit |
 |---|---|
-| 着いた足のすべり | 1.5cm まで |
-| 体・床・壁へのめりこみ | 1cm まで |
-| 体どうしの重なり | 3cm を超えるコマが0 |
-| ひじ・ひざの逆曲がり | 10度まで |
-| 1コマで手足や頭が動く距離（技のいちばん速い所を除く） | 15cm を超えるコマが0 |
-| 手すりや柱など、舞台の物 | 触れてよい時のほかは0。**動きを1つ変えたら、毎回測り直す** |
+| Planted-foot sliding | Up to 1.5 cm |
+| Penetration of the body, floor, or walls | Up to 1 cm |
+| Overlap between bodies | Zero frames over 3 cm |
+| Backward elbow or knee bending | Up to 10° |
+| Limb or head travel per frame outside the fastest part of a move | Zero frames over 15 cm |
+| Contact with set pieces such as railings or columns | Zero unless contact is intended. **Repeat the check whenever a move changes.** |
 
-**この線を全部通っても、出来は決まらない。** 全部合格の版が「注文した物からは程遠い」と言われた。最後は、普通の速さの動画を見て決める。直す前と後の動画を、どちらが新しいか伏せて別のモデルに見せ、自然さとかっこよさを別々に選ばせると、直すほど悪くなる所が分かる。注文（派手に、おおげさにしない、など）も一緒に渡す。
+Use normal-speed viewing for the final quality decision. An earlier version passed the measurements and still fell far short of the brief. Show a separate reviewer before-and-after videos without identifying the newer version. Ask for separate judgments of naturalness and visual impact, and include the original direction, such as how dramatic the motion should feel. This can reveal changes that make the animation worse.
 
-### 起きた崩れ
+### Common problems
 
-| 症状 | 原因 | 直し方 |
+| Symptom | Cause | Fix |
 |---|---|---|
-| 1コマだけ手足が飛ぶ | 当たる点へ、当たったコマだけで合わせている | 当たる姿勢を先に解き、前のコマから少しずつ近づける |
-| 足が床から浮く | 腰の高さの直しを2回かけている | 直しは1か所にまとめる。靴底のいちばん低い点で合わせる |
-| 当たっていないのに吹き飛ぶ | 間合いが、別の技の数字のまま | 技ごとに測る |
-| 頭が相手の足にめりこむ | 受けて前へのめる | 顔に受けたら、胸をそらす |
-| 倒れる時に床へ沈む | 体を1つの点で動かしている | 腕を先に床へ着ける |
-| 段差で、足が段に入る | 足を運ぶ時間が、平らな床のまま | 段の高さの分だけ時間をのばし、足幅を狭くする |
-| 宙返りや大技が、場所に合わない | 舞台の広さを見ずに選んだ | 天井・手すり・壁までの距離を先に書き出してから選ぶ |
-| 似た技ばかりに見える | 向きと高さが同じ | 高い・低い・回る・踏みこむを交ぜる |
+| A limb jumps on one frame | The contact constraint only applies on the impact frame | Solve the impact pose first and approach it gradually |
+| The feet float | Hip height correction runs twice | Apply it in one place and align using the lowest point on the sole |
+| Knockback begins without contact | The distance comes from another move | Measure each move separately |
+| A head clips into the opponent's foot | The receiver lurches forward | Arch the chest back after a face hit |
+| The body sinks into the floor during a fall | The whole body moves as a single point | Plant the arms first |
+| A foot clips through a stair | Foot travel timing assumes a flat floor | Allow more time according to step height and narrow the stance |
+| A flip or large move does not fit the space | The move ignored the dimensions of the set | Measure clearance to ceilings, railings, and walls before choosing it |
+| The moves look alike | They share the same direction and height | Mix high, low, spinning, and stepping moves |
 
-報告（8行以内）: 本数、不合格の技、見た絵で気になる所、`moves.json` の場所。
+Report in at most eight lines. Include the clip count, failed moves, visual issues, and the location of `moves.json`.

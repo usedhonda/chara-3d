@@ -1,60 +1,60 @@
 # chara-3d
 
-**正面を向いた1枚の絵とMuseから、動く3Dキャラクター（VRM）を作る Claude Code スキル。**
+**A Claude Code skill for turning one front-facing illustration into an animated 3D character (VRM) with Muse.**
 
-標準の全身手順は、あごから肩までの下ろした髪、えり付きシャツ、胸当て付きエプロン、ズボン、平らな靴に対応します。喫茶店のキャラクターで、絵とMuseの動画2本から全身のVRMと動きを段階ごとに確認しました。新しいSonnetが絵から完成まで一度に進める試験は未実施です。
+The standard full-body workflow supports loose, chin-to-shoulder-length hair, a collared shirt, a bib apron, trousers, and flat shoes. We verified the full-body VRM and animations step by step with a café character, one illustration, and two Muse clips. A single fresh Sonnet session has yet to run the entire workflow from illustration to finished character.
 
-できたキャラクターは、回して見る、表情を変える、道具を持って作業する、歩く、格闘する、まで動く。形は VRM 1.0（3Dキャラクターの標準形式）なので、ほかのアプリやゲームへも持っていける。
+You can rotate the result in a browser, change its expression, animate it handling props and walking, or give it fighting moves. The model uses VRM 1.0 so you can take it into other compatible apps and games.
 
-## 要る物
+## Requirements
 
-- 正面を向いた1枚の静止画。顔のアップと全身が入った物
-- Muse（Meta の AI）。頭と全身が1回転する動画を1本ずつ作る。無料の範囲で足りた。画像から動画を作れる、ほかのサービスでもよい
-- Claude Code。指揮は上位モデル（Opus）、作るのは下位モデル（Sonnet）
-- Python 3.12、Node.js 22以上、ffmpeg、Google Chrome（どれも無料）
+- One front-facing illustration suitable for extracting a close-up of the face and a full-body view.
+- Muse from Meta, or another image-to-video service. Make one turntable clip of the head and one of the full body. Muse's free tier was enough for the trials.
+- Claude Code. The workflow uses a higher-capability model (Opus) to coordinate and a worker model (Sonnet) to carry out the stages.
+- Python 3.12, Node.js 22 or later, FFmpeg, and Google Chrome.
 
-有料の3D生成サービスと、Blender は使わない。
+The workflow runs without Blender or a paid 3D generation service.
 
-## 始め方
+## Quick start
 
-1. `git clone https://github.com/usedhonda/chara-3d.git ~/.claude/skills/chara-3d` でインストールする
-2. Claude Code で、絵を渡して「この絵を3Dにして」と頼む
-3. 途中で聞かれるのは、絵を外のサービスへ送ってよいか、絵を選ぶ時、どこで使うかだけ
+1. Install with `git clone https://github.com/usedhonda/chara-3d.git ~/.claude/skills/chara-3d`.
+2. Give Claude Code your illustration and ask, “Turn this illustration into a 3D character.”
+3. Be ready to choose the reference, approve any upload to an external service, and specify where the character will be used.
 
-## ゲームでの活用例
+## See it in a game
 
-[内階段バトルを遊ぶ](https://usedhonda.github.io/uchikaidan-battle/)。このスキルのもとになった3Dキャラクターと格闘モーションを、ブラウザーゲームで使った例です。
+[Play Stairwell Battle](https://usedhonda.github.io/uchikaidan-battle/), a browser game using the characters and fighting motions that informed this skill.
 
-## できあがる物
+## Outputs
 
-| 物 | 使い道 |
+| Output | Use |
 |---|---|
-| `chara.vrm` | VRM 1.0 の3Dキャラクター。体・指・目の骨と、表情と口の形 |
-| `chara-app.vrm` | 面を減らした、アプリやゲーム用 |
-| `chara.html` | ブラウザーで開いて、回して見るページ |
-| 動きと動画 | コーヒーを淹れる、盆を持って歩く。台本を書けば、ほかの作業も |
-| 格闘の動き35本 | 突き、けり、守り、やられ、倒れる・起きる。当たるコマと届く距離の表、標準形式（`.vrma`）付き |
+| `chara.vrm` | Rigged VRM 1.0 character with body, finger, and eye bones, facial expressions, and vowel shapes |
+| `chara-app.vrm` | Lower-polygon version for apps and games |
+| `chara.html` | Browser viewer for rotating and inspecting the character |
+| Motions and videos | Brew coffee, carry a tray while walking, or script a new action |
+| 35 fighting motions | Strikes, kicks, blocks, hit reactions, falls, and get-ups, with hit timing, reach measurements, and VRM Animation (`.vrma`) export |
 
-## どこまでできるか
+## Supported workflows
 
-- **顔は、渡した絵の画素をそのまま使う。** 正面から見た顔は、絵と同じ
-- 髪は、あごから肩までの下ろした髪。服は、えり付きシャツ・胸当て付きエプロン・ズボン・平らな靴。**ほかの服や髪は、上位モデルが道具を足す**（`guides/08-extend.md`）。頭だけなら、服に関係なく作れる
-- 格闘は、1人分の動きまで入っている。2人を戦わせるプログラムは無く、作り方だけある（`guides/09-fight.md`）
-- DJ プレイは、作り方と数字だけ（`guides/10-dj.md`）
-- 写真の人物、背景だけの3Dには使わない
+- The front-facing texture uses the pixels from the selected illustration.
+- The standard full-body workflow supports the hair and clothes listed above. For other styles, a higher-capability model can extend the tools using [the extension guide](guides/08-extend.md). You can build the head independently of the outfit.
+- Fighting motions cover one character. [The fighting guide](guides/09-fight.md) explains how to stage a two-character fight.
+- [The DJ guide](guides/10-dj.md) covers the method and measurements for animating DJ performance.
+- The skill is intended for illustrated characters. Photographic portraits and standalone 3D backgrounds are outside its scope.
 
-## 確かめたこと、確かめていないこと
+## Verification
 
-| 確かめた | 確かめていない |
+| Verified | Still unverified |
 |---|---|
-| 正面の絵1枚と、Muse の動画2本だけを材料に、全身の3D・コーヒーの動き・格闘まで作れた（喫茶店のキャラクターで段階ごとに実施） | 1つの Sonnet が、絵を渡した所から完成までを1回で続けて通すこと |
-| Sonnet 5.6（深さ中）が、手順書だけで段階3〜7を助けなしで通した（横と後ろは、別に用意した絵） | 動画から取った横と後ろで、Sonnet が段階5を行うこと |
-| Muse の無料の範囲で、頭と全身の一周動画が1本ずつ検査に合格した | ほかの動画サービス |
-| 格闘35本を、体つきの違う4つの体へ移した。2つの体では、35本のうち2本が不合格で使えなかった | Unity などのゲームエンジンの中での動き |
-| `.vrma` を公式の読みこみ部品で読み、元の動きと一致した | macOS（Apple silicon）以外 |
+| Built a full-body model, coffee-brewing motion, and fighting animations from one front-facing illustration and two Muse clips. The café character went through the stages separately. | A single Sonnet session completing the entire workflow from illustration to finished character |
+| Sonnet 5.6 at medium effort completed stages 3–7 independently using the guide and separately prepared side and rear illustrations. | Sonnet completing stage 5 with side and rear views extracted from the turntable |
+| Both turntable clips passed validation using the free tier of Muse. | Other video services |
+| Retargeted 35 fighting motions to four body shapes. Two body shapes each failed validation on two of the motions. | Playback in Unity or other game engines |
+| The official VRM Animation loader played the exported `.vrma` files consistently with the source motions. | Platforms other than macOS on Apple silicon |
 
-2026年12月時点で、全身まで完成させたのは1体。もう1体は顔と髪まで検証しました。
+As of December 2026, one character has been verified through full-body assembly. A second character was verified through the face and hair stages.
 
-## ライセンス
+## License
 
-スキル独自の手順書とツールは [MIT License](LICENSE) です。同梱の外部モーションデータや依存ライブラリの利用条件は [THIRD-PARTY.md](THIRD-PARTY.md) を参照してください。使い始めるには、ご自身で用意したキャラクター画像を渡してください。
+The original guides and tools are available under the [MIT License](LICENSE). See [THIRD-PARTY.md](THIRD-PARTY.md) for the terms that apply to bundled motion data and dependencies. Supply your own character illustration.

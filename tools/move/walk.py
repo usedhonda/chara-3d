@@ -36,7 +36,7 @@ def cyc(x, sig):
 def run(vrm, bvh, q):
     sk = Skel(vrm); T = sk.T; b = BVH(bvh); n = b.n; g = lambda k: b.G[b.ix[k]]; x = lambda k: b.X[b.ix[k]] / 100
     sx = np.sign(x('thigh.L')[:, 0].mean() - x('thigh.R')[:, 0].mean()); fz = np.sign(np.mean([g('foot.' + a).apply(b.O[b.ix['toe.' + a]])[:, 2].mean() for a in 'LR'])); flip = R.identity() if sx * fz > 0 and fz > 0 else R.from_euler('y', 180, degrees=True) if sx * fz > 0 else None
-    if flip is None: sys.exit('左右の向きが合わない元データです')
+    if flip is None: sys.exit('Source motion has inconsistent left and right directions')
     A = lambda p: flip.apply(p); B = lambda q_: flip * q_ * flip.inv(); lb = np.linalg.norm(b.O[b.ix['shin.L']]) / 100 + np.linalg.norm(b.O[b.ix['foot.L']]) / 100; lm = sum(np.linalg.norm(sk.off(u, v)) for u, v in (('leftUpperLeg', 'leftLowerLeg'), ('leftLowerLeg', 'leftFoot'))); k = lm / lb * q.get('stride', 1.); Q = {}; hipc = A((x('thigh.L') + x('thigh.R')) / 2)
     # 足の向き: 元の骨は曲がった向きが基準なので、いちばん長く床に着いている平らなコマを「平ら」とみなす
     foot = {}; feet = {}; speed = {}
@@ -80,10 +80,10 @@ def run(vrm, bvh, q):
         for p in pos:
             m = [i for i in st if foot[sd]['low3'][i] == p]
             if len(m) > 1: Y = np.array([pos[p][i] + un * (i < s0) for i in m]); slip.append(np.ptp(Y[:, [0, 2]], axis=0).max()); slip.append(np.abs(Y[:, 1]).max())
-        lo = min(v[:, 1].min() for v in pos.values()); r = dict(接地コマ=len(st), 足のすべりmm=round(max(slip) * 1000, 2), 床へのめりこみmm=round(-min(lo, 0) * 1000, 2), 脚の届かない長さmm=round(foot[sd]['miss'].max() * 1000, 2), 手の届かない長さmm=round(inf['miss'].max() * 1000, 2), 手首=round(inf['wrist'].max()), 腕が胴へ入るmm=round(inf['clash'].max() * 1000, 1)); print(sd, r); m = AC.NAME[sd]
-        for no, s_ in ((r['接地コマ'] / n <= .5, f'{m}の足が床に着いている時間が短い（{r["接地コマ"]}/{n}コマ）。stride を 0.05 小さくする'), (r['足のすべりmm'] >= 3, f'{m}の足が {r["足のすべりmm"]}mm すべる。stride を 0.05 小さくする'), (r['床へのめりこみmm'] >= 3, f'{m}の足が床に {r["床へのめりこみmm"]}mm 入る。soft を 0.004 ふやす'), (r['脚の届かない長さmm'] >= 3, f'{m}の脚が {r["脚の届かない長さmm"]}mm 届かない。stride を 0.05 小さくするか、soft を 0.004 ふやす'),
-                      (r['手の届かない長さmm'] >= 3, f'{m}が持つ物に {r["手の届かない長さmm"]}mm 届かない。物の pos の z を 0.03 小さくする'), (r['手首'] >= 65, f'{m}首が {r["手首"]}度 曲がる。物の pos の y を 0.04 ずつ変える'), (r['腕が胴へ入るmm'] >= 12, f'{m}の腕が胴へ {r["腕が胴へ入るmm"]}mm 入る。物の pos の z を 0.03 ふやす')):
+        lo = min(v[:, 1].min() for v in pos.values()); r = dict(stance_frames=len(st), foot_slide_mm=round(max(slip) * 1000, 2), floor_penetration_mm=round(-min(lo, 0) * 1000, 2), leg_reach_error_mm=round(foot[sd]['miss'].max() * 1000, 2), hand_reach_error_mm=round(inf['miss'].max() * 1000, 2), wrist_bend_deg=round(inf['wrist'].max()), arm_penetration_mm=round(inf['clash'].max() * 1000, 1)); print(sd, r); m = AC.NAME[sd]
+        for no, s_ in ((r['stance_frames'] / n <= .5, f'{m} side foot is planted for too few frames ({r["stance_frames"]}/{n}). Reduce stride by 0.05.'), (r['foot_slide_mm'] >= 3, f'{m} side foot slides {r["foot_slide_mm"]} mm. Reduce stride by 0.05.'), (r['floor_penetration_mm'] >= 3, f'{m} side foot sinks {r["floor_penetration_mm"]} mm into the floor. Increase soft by 0.004.'), (r['leg_reach_error_mm'] >= 3, f'{m} side leg falls short by {r["leg_reach_error_mm"]} mm. Reduce stride by 0.05 or increase soft by 0.004.'),
+                      (r['hand_reach_error_mm'] >= 3, f'{m} falls {r["hand_reach_error_mm"]} mm short of the prop. Reduce z in its pos by 0.03.'), (r['wrist_bend_deg'] >= 65, f'{m} wrist bends {r["wrist_bend_deg"]} degrees. Adjust y in the prop pos in steps of 0.04.'), (r['arm_penetration_mm'] >= 12, f'{m} side arm penetrates the torso by {r["arm_penetration_mm"]} mm. Increase z in the prop pos by 0.03.')):
             if no: bad.append(s_)
-    print(f'腰を下げた量 {(drop + knee) * 1000:.0f}mm、速さ {sp:.2f} m/s、1周で {adv:.3f} m'); print('合格' if not bad else '不合格。直す所は次の %d つ' % len(bad)); [print(f'  {i + 1}.', b_) for i, b_ in enumerate(bad)]; return c, not bad
+    print(f'Hip drop {(drop + knee) * 1000:.0f} mm, speed {sp:.2f} m/s, distance per loop {adv:.3f} m'); print('PASS' if not bad else 'FAIL. Fix the following %d issues' % len(bad)); [print(f'  {i + 1}.', b_) for i, b_ in enumerate(bad)]; return c, not bad
 def slerp1(a, b, w): return a * R.from_rotvec((a.inv() * b).as_rotvec() * w)
 if __name__ == '__main__': q = json.load(open(sys.argv[3])); AC.PR.load(q, os.path.dirname(sys.argv[3])); c, ok = run(sys.argv[1], sys.argv[2], q); ok &= cam.put(c, q, os.path.dirname(sys.argv[3])); json.dump(c, open(sys.argv[4], 'w'), ensure_ascii=False, separators=(',', ':')); sys.exit(0 if ok else 1)

@@ -11,5 +11,5 @@ def main(src, out, *at):
     for k, (name, part, cost) in enumerate((('side', .25, legs), ('back', .5, even))):
         if len(at) > k: i = round(float(at[k]) * fps)
         else: c = part * (n - 1); I = [int(i) for i in np.arange(max(c - .8 * fps, 0), min(c + .8 * fps, n - 1), max(fps / 24, 1))]; i = min(I, key=lambda i: cost(mask(frame(i))[0]))
-        cv2.imwrite(f'{out}/{name}.png', frame(i)); print(f'{name}: {i / fps:.2f} 秒のコマ → {out}/{name}.png')
+        cv2.imwrite(f'{out}/{name}.png', frame(i)); print(f'{name}: frame at {i / fps:.2f}s → {out}/{name}.png')
 if __name__ == '__main__': main(*sys.argv[1:])

@@ -1,21 +1,21 @@
-# 使っている物と、利用条件
+# Third-party notices
 
-スキル独自の手順書とツールには [MIT License](LICENSE) を適用します。下表の外部素材・依存ライブラリには、それぞれの利用条件が適用されます。
+The skill's original guides and tools use the [MIT License](LICENSE). The following third-party assets and dependencies retain their own terms.
 
-| 物 | 使い方 | 利用条件 |
+| Component | Use | Terms |
 |---|---|---|
-| [gait-motion-lab](https://github.com/na-bey/gait-motion-lab) の歩きの出力 | `tools/move/data/walk.bvh`（同梱） | MIT。全文は `tools/move/data/LICENSE-gait-motion-lab.txt` |
-| [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/faqs.php) の記録から作った13本 | `tools/move/data/fight.json.gz`（同梱。骨の長さを合わせ、向きをならした物。ほかの22本は手で付けた） | 再配布や商品への組み込みは可能。変換した物を含め、モーションデータ自体の転売は不可。帰属表記は下記。 |
-| three.js | 撮影とページ。`npm ci` で入る。できたページの中にも入る | MIT |
-| @pixiv/three-vrm | 同上 | MIT |
-| esbuild | ページをまとめる。`npm ci` で入る | MIT |
-| meshoptimizer | アプリ用の軽い版で面を減らす。`npm ci` で入る | MIT |
-| NumPy, SciPy | 計算。`pip` で入る | BSD-3-Clause |
-| Numba | 計算 | BSD-2-Clause |
-| OpenCV | 絵の処理 | Apache-2.0 |
-| FFmpeg, Google Chrome, Node.js | 自分で入れて使う。同梱しない | それぞれの条件 |
+| Walk output from [gait-motion-lab](https://github.com/na-bey/gait-motion-lab) | Bundled as `tools/move/data/walk.bvh` | MIT. See [the full notice](tools/move/data/LICENSE-gait-motion-lab.txt). |
+| 13 motions derived from the [CMU Graphics Lab Motion Capture Database](https://mocap.cs.cmu.edu/faqs.php) | Bundled in `tools/move/data/fight.json.gz`. Bone lengths and orientations were adapted. The other 22 motions are hand-animated. | Redistribution and incorporation into products are permitted. The motion data itself may not be resold, even in converted form. See the attribution below. |
+| three.js | Rendering and the viewer. Installed with `npm ci` and bundled into the generated viewer. | MIT |
+| @pixiv/three-vrm | VRM rendering and the generated viewer. Installed with `npm ci`. | MIT |
+| esbuild | Bundles the viewer. Installed with `npm ci`. | MIT |
+| meshoptimizer | Reduces polygon count for the lightweight model. Installed with `npm ci`. | MIT |
+| NumPy, SciPy | Numerical processing. Installed with `pip`. | BSD-3-Clause |
+| Numba | Numerical processing | BSD-2-Clause |
+| OpenCV | Image processing | Apache-2.0 |
+| FFmpeg, Google Chrome, Node.js | Installed separately | Their respective terms |
 
-できた VRM・絵・動画の権利は、元の絵の権利者と、絵や動画を作ったサービスの条件による。公開や販売の前に、使ったサービスの条件を読む。
+Rights to generated VRM files, images, and videos depend on the source illustration and the terms of any services used to produce them. Check those terms before distributing or selling your outputs.
 
 > The data used in this project was obtained from mocap.cs.cmu.edu.
 > The database was created with funding from NSF EIA-0196217.

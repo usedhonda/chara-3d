@@ -1,78 +1,72 @@
-# 用語で頼む
+# Vocabulary for giving clear instructions
 
-指示は **用語＋数字＋使う道具＋合格の線** を1組にする。
-- 用語だけだと、モデルは自分の知っている一般のやり方で始めてしまう。
-- 数字だけだと、何のための数字かが伝わらず、別の所へ当てはめる。
-- 「なめらかに」「少し」「もっと大胆に」は、下の表の用語に置きかえる。
-- **形や位置は、数字まで書く。見せ方（カメラワークなど）は、用語と、ねらいだけを書く。** 見せ方に「〜を1つは入れる」と数を付けると、その最低限で止まり、おとなしくなる。数字は検査の道具に任せる。
+Pair each technical term with the relevant measurement, tool, and acceptance threshold. Replace vague requests such as “smoother,” “a little,” or “bolder” with the vocabulary below. Give numeric targets for shapes and positions. For visual direction, such as cinematography, describe the effect you want and let validation enforce technical limits. Use up to three terms relevant to the stage, and avoid repeating the guide.
 
-依頼文に入れる用語は、その段階で使う物を3つまで。手順書に書いてあることは、くり返さない。
+## Artwork and turntables
 
-## 絵と一周動画
-
-| 用語 | 意味 | 頼み方 |
+| Term | Meaning | Example instruction |
 |---|---|---|
-| Aポーズ | 腕を体から少し離して下ろした立ち方 | Aポーズ。手は空。足は肩幅 |
-| 三面図 | 正面・横・後ろを、同じ高さでそろえた絵 | 正面・左真横・真後ろの三面図。頭のてっぺん、腰、床の高さを3枚でそろえる。`prep.py` が合格するまで |
-| 正投影 | 遠近のない見え方。測る絵、くらべる絵はこれ | 正投影。遠近を付けない |
-| ターンテーブル | 台に載せて、決めた速さで回して見せる | カメラは固定。人物を台ごと1周360度、12秒、毎秒30度の一定の速さ。`turn.py` が合格するまで |
+| A-pose | Standing with the arms lowered and held slightly away from the body | Use an A-pose, with empty hands and feet shoulder-width apart. |
+| Three-view reference | Front, side, and rear views aligned to the same heights | Use front, exact subject-left profile, and exact rear views. Align the crown, waist, and floor across all three. Check with `prep.py`. |
+| Orthographic projection | A view without perspective distortion | Use orthographic projection for measurement and comparison. |
+| Turntable | A subject rotating at a defined rate on a platform | Hold the camera fixed and rotate the subject and platform through 360° in 12 seconds, at a constant 30° per second. Check with `turn.py`. |
 
-## 顔と頭
+## Face and head
 
-| 用語 | 意味 | 頼み方 |
+| Term | Meaning | Example instruction |
 |---|---|---|
-| ランドマーク | 目印の点（黒目の中心、目頭、口のはし） | {点の名前}を、{絵の名前}の画素で読む。拡大した絵の目盛りで、2画素以内 |
-| テクスチャ投影 | 絵を、そのまま立体に写す | 正面の絵を正投影で写す。描き直さない、色を変えない |
-| アンリット | 光の影響を受けない材質 | 陰影を付けない。アンリット。色の変換（トーンマッピング）もしない |
-| アルファマスク | 絵の透明な所を、境目で切って抜く | 髪のふちと結び目はアルファマスク。半透明の重ね合わせにしない |
-| ブレンドシェイプ | 形の差を、0〜1の強さで足す表情 | happy, laugh, joy, blink, blinkLeft, blinkRight, aa, ih, ou, ee, oh を、ブレンドシェイプで。正面と左右45度で崩れない |
+| Landmark | A reference point such as the iris center, inner eye corner, or mouth corner | Read the named landmark in the named image to within 2 pixels on the enlarged reference grid. |
+| Texture projection | Mapping the source image onto the model | Project the front view orthographically. Preserve the original pixels and colors. |
+| Unlit | A material whose appearance is independent of lighting | Use an unlit material with tone mapping disabled. |
+| Alpha mask | A hard cutout based on texture transparency | Use an alpha mask along hair edges and knots, with no layered translucency. |
+| Blend shape | A shape difference weighted between 0 and 1 | Use blend shapes for `happy`, `laugh`, `joy`, `blink`, `blinkLeft`, `blinkRight`, `aa`, `ih`, `ou`, `ee`, and `oh`. Check the front view and both 45° views. |
 
-## 体と組み立て
+## Body and assembly
 
-| 用語 | 意味 | 頼み方 |
+| Term | Meaning | Example instruction |
 |---|---|---|
-| シルエット | 外の輪郭 | 絵とのずれを、輪郭の平均の画素で測る。`check.py` が合格するまで |
-| リグ、ヒューマノイド | 決まった名前の骨組み | VRM 1.0 のヒューマノイド。指と目の骨まで |
-| スキンウェイト | 肌や布の点が、どの骨にどれだけ付いていくか | ひざを上げた姿勢で、エプロンから脚が出ない |
-| 背面法のアウトライン | 少し大きい裏返しの網で描く、外の線 | 線は背面法。部品のつなぎ目では線を中へしまう |
-| スプリングボーン | 動きに遅れてゆれる骨 | 髪だけ。コライダー（当たりの形）に入らない |
-| Zファイティング | 同じ場所に面が2枚あって、ちらつく、しまになる | 重なる面を片方なくすか、同じ1色にする |
+| Silhouette | The outer contour | Measure the mean contour error in pixels against the source. Run `check.py`. |
+| Rig, humanoid | A skeleton with standardized bone names | Use a VRM 1.0 humanoid rig with finger and eye bones. |
+| Skin weights | The influence each bone has over each vertex | Raise the knee and check that the leg stays clear of the apron. |
+| Inverted-hull outline | An outline drawn with a slightly expanded, back-facing mesh | Use inverted hulls, and tuck the outline inside at part seams. |
+| Spring bone | A bone that follows motion with a delay | Use spring bones for the hair. Keep it outside the colliders. |
+| Z-fighting | Flicker or stripes caused by coincident surfaces | Remove one of the overlapping surfaces or give them the same solid color. |
 
-## 動き
+## Motion
 
-| 用語 | 意味 | 頼み方 |
+| Term | Meaning | Example instruction |
 |---|---|---|
-| IK | 手の行き先を先に決め、ひじと肩を計算で合わせる | 物の動きを先に決め、手は持つ所に付ける。届かない長さは3mmまで |
-| グリップ | 物の持つ所と、持ち方の種類 | `kettle.handle` のように、物と持つ所の名前だけ。4本以上の指が触れ、めりこみ2.6mmまで。指の角度は頼まない |
-| キーフレーム、イージング | 決めた時刻の形と、その間のつなぎ方 | キーは向きが変わる所だけ。始めと終わりはゆっくり |
-| 先行動作 | 目、頭、手の順に動き出す | 目は、手より0.5〜1秒先に、次の物を見る |
-| 接地 | 足が床に着いている間、床の1点に止まる | すべりは3mmまで。止めたカメラで、横から撮って確かめる |
-| ループ | 終わりと始めがつながる動き | 1周の継ぎ目で、体も道具も飛ばない |
+| IK | Inverse kinematics, solving elbows and shoulders from the desired hand position | Animate the object first and attach the hand to the grip point. Keep the reach shortfall at or below 3 mm. |
+| Grip | The point on the object and the kind of hold | Specify only the object and grip point, such as `kettle.handle`. Require contact with at least four fingers and at most 2.6 mm of penetration. |
+| Keyframe, easing | A pose at a specific time, and how motion changes between poses | Place keys at directional changes and ease in and out. |
+| Anticipation | Eyes, head, and hands leading each other into an action | Look at the next object 0.5–1 second before moving the hand. |
+| Foot planting | A planted foot staying at a fixed spot on the floor | Limit slip to 3 mm. Check a side view from a fixed camera. |
+| Loop | Motion whose end flows into its start | Keep the body and props from popping at the loop seam. |
 
-## 見せる動画
+## Cinematography
 
-| 用語 | 意味 | 頼み方 |
+| Term | Meaning | Example instruction |
 |---|---|---|
-| 透視投影、焦点距離 | 近い物が大きく見える見え方と、その強さ（mm。小さいほど強い） | 見せる動画は透視投影。引いた絵は28〜35mm、手もとは45〜50mm、顔は60〜70mm |
-| オービット | 見る物のまわりを回りこむカメラ | 大きなオービットを、何度も使う。人物の後ろや肩ごしまで回りこむ（速さの上限は検査が見る） |
-| ショットサイズ | 引き（全身と部屋）・中くらい（腰から上）・寄り（手もと、顔） | 引き・中くらい・寄りを切りかえる。注ぐ手もとは寄る。直しを頼む時は、画面の高さに入る長さ（m）で書く |
-| ハイアングル、ローアングル | 見下ろす、見上げる | ハイアングルとローアングルを、動きに合わせて使い分ける |
-| カット | 1続きの画面 | 動作の切れ目で切りかえる（短すぎるカットは検査が見る） |
+| Perspective projection, focal length | Nearer things look larger. A shorter focal length emphasizes perspective. | Use perspective. Use 28–35 mm for wide shots, 45–50 mm for hands, and 60–70 mm for faces. |
+| Orbit | A camera move around the subject | Use broad orbits that move behind or over the character's shoulder. Let validation check speed. |
+| Shot size | Wide for body and room, medium from the waist up, close for hands or face | Alternate wide, medium, and close shots. Move close on the pour. Specify corrections as the height in meters covered by the frame. |
+| High angle, low angle | The camera looking down or up | Choose high and low angles to suit the action. |
+| Cut | A transition between continuous shots | Cut at a natural break in the action. Let validation detect shots that are too short. |
 
-## 直しの頼み方
+## Request a correction
 
-```
-{動きか部品の名前}の{何秒・どの向き}で、{部品の名前}が{どうなっている}。
-{手順書か台本の、直す欄}を1か所だけ変える。ほかは変えない。{検査の道具}が合格したら止まる。
+```text
+In {motion or part}, at {time and viewing angle}, {part} has {problem}.
+Change only {field in the guide or motion script}. Stop when {validator} passes.
 ```
 
-例: coffee の18.1秒、正面から見て、右のひじが胴に15mm入っている。台本の `server` の `keys` を、z で2cm前へ。ほかは変えない。`act.py` が合格したら止まる。
+Example. At 18.1 seconds in `coffee`, viewed from the front, the character's right elbow penetrates the torso by 15 mm. Move the `server` `keys` forward by 2 cm along z. Leave the other fields alone and stop after `act.py` passes.
 
-## 取りちがえやすい言葉
+## Coordinate conventions
 
-| 言葉 | いつもこう書く |
+| Term | Convention |
 |---|---|
-| 左、右 | 「本人の左（絵の右がわ）」。片方だけでは書かない |
-| 向きの角度 | 0度が正面、90度が本人の左がわ。見下ろすのが＋ |
-| 前 | 動きの台本では z の＋が前 |
-| 長さ | 絵の画素か、m かを、毎回つける |
+| Left and right | Write both perspectives, for example “subject's left, on the right of the image.” |
+| Viewing angle | 0° faces the subject and 90° shows the subject's left. Looking down is positive elevation. |
+| Forward | Positive z in the motion script |
+| Distance | Always specify pixels or meters |

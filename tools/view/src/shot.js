@@ -26,7 +26,7 @@ const get = async u => (await fetch(u)).json();
         for (const m of [x.m].flat()) if (m.isOutline) m.visible = j.outline !== false;
       }
     };
-    await say('読込 ' + Math.round(performance.now() - t0) + 'ms 身長 ' + vrm.info.height.toFixed(3) + 'm ゆれ ' + (vrm.springBoneManager?.joints.size || 0) + ' 表情 ' + em.expressions.length + ' 輪郭の殻 ' + meshes.filter(x => x.outline).length);
+    await say('Loaded in ' + Math.round(performance.now() - t0) + 'ms, height ' + vrm.info.height.toFixed(3) + 'm, spring joints ' + (vrm.springBoneManager?.joints.size || 0) + ' expressions ' + em.expressions.length + ' outline meshes ' + meshes.filter(x => x.outline).length);
     const flat = document.createElement('canvas'), fx = flat.getContext('2d');
     const png = async url => { const e = rn.domElement; flat.width = e.width / SS; flat.height = e.height / SS; fx.imageSmoothingQuality = 'high'; fx.drawImage(e, 0, 0, flat.width, flat.height); const b = await new Promise(ok => flat.toBlob(ok, 'image/png')); await fetch(url, { method: 'POST', body: b }); };
     for (let ji = 0; ji < J.length; ji++) {
@@ -66,7 +66,7 @@ const get = async u => (await fetch(u)).json();
         const w = new THREE.Vector3(), d = new THREE.Vector3(), o = { name: clip.name, worst_cm: -99, frame: 0, joint: '', contact: 0, nan: 0 }, n = Math.round(duration(clip) * 60);
         for (let i = 0; i <= n; i++) { applyPose(vrm, sample(vrm, clip, i / 60, cfg)); advance(vrm, 1 / 60); let hit = false;
           for (const s of vrm.springBoneManager.joints) { if (!s.child) continue; s.child.getWorldPosition(w); if (!Number.isFinite(w.x)) o.nan++; for (const g of s.colliderGroups) for (const c of g.colliders) { const q = -c.shape.calculateCollision(c.colliderMatrix, w, s.settings.hitRadius, d) * 100; if (q > o.worst_cm) { o.worst_cm = q; o.frame = i; o.joint = s.bone.name; } if (q > .8) hit = true; } } if (hit) o.contact++; }
-        await say('ゆれ ' + JSON.stringify(o));
+        await say('springs ' + JSON.stringify(o));
       } else if (video) {
         const fps = j.fps || 60, secs = j.seconds || duration(clip), n = Math.max(1, Math.round(secs * fps)), [f0, f1] = j.part || [0, n];   // part = 受け持つコマ。動きは頭から進めるので、分けて撮ってもつなぎ目は変わらない
         let P = sample(vrm, clip, 0, cfg); track(P, 1); snap(vrm, P); for (let i = 0; i < 30; i++) advance(vrm, 1 / 60);
@@ -87,7 +87,7 @@ const get = async u => (await fetch(u)).json();
         draw(); await png('/save/' + encodeURIComponent(j.name) + '.png');
       }
       floor?.remove(); if (room) sc.remove(room);
-      await say(`${j.name} ${w}x${ht} ${((performance.now() - tj) / 1000).toFixed(2)}秒`);
+      await say(`${j.name} ${w}x${ht} ${((performance.now() - tj) / 1000).toFixed(2)}s`);
     }
     await say('DONE ' + Math.round(performance.now() - t0) + 'ms');
   } catch (e) { await say('ERR ' + (e && e.stack || e)); }

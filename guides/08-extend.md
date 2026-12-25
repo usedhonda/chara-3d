@@ -1,36 +1,36 @@
-# 8 対応していない髪や服を足す（上位モデルの仕事）
+# 8. Extend support to other hairstyles or clothes
 
-下位モデルに渡さない。手順書どおりに作れない絵が来た時だけ読む。
+The lead model handles extensions. Read this guide when the image cannot be built with the standard workflow.
 
-## 先に決めること
+## Decide before extending
 
-1. 頭だけなら足さずにできるか（段階2〜4は、髪が下ろした形なら服に関係なく動く）。
-2. 似た形へ置きかえてよいか、本人に聞く。足すより速い。
-3. 足すなら、部品を1つずつ。1つ足すたびに、喫茶店の服（もとの対応する形）が前と同じく合格するかを確かめる。
+1. Check whether a head-only model will meet the brief. Stages 2–4 work regardless of clothing when the hair is worn down.
+2. Ask the user whether a similar, supported shape would work. This takes less time than adding support.
+3. Add one component at a time. After each addition, check that the original café outfit still passes.
 
-## 道具のどこを変えるか
+## Where to make changes
 
-| 足す物 | 目印 | 形 | 絵を貼る | 骨への付き方 |
+| Addition | Landmarks | Geometry | Textures | Bone attachment |
 |---|---|---|---|---|
-| 服の部品 | `tools/body/marks.py`、`draft.py`（目印から記入表を作る） | `shape.py` の `build()` に部品を足す。胴は `torso`、筒は `limb`、後ろの開いたすそは `skirt` をまねる | `bake.py` の `bake()` | `weights.py` の `W.of()` |
-| 髪の形 | – | `tools/head/hull.py`（外の形）、`hair.py`（毛の絵と、板の重なり） | 同じ | `tools/body/build.py` の `head()` |
-| 頭に付く物 | `head.json` の `marks` | `tools/head/build.py` に、部品を返す関数を足す | 絵の画素を板へ移す（`nosepart` をまねる） | 頭の骨だけ |
-| 持つ物 | – | 台本の横の `shapes.py`（段階6の「表にない物」。これは下位モデルでもできる） | 色だけ | – |
+| Clothing component | `tools/body/marks.py` and `draft.py`, which builds the configuration from landmarks | Add a component to `build()` in `shape.py`. Follow `torso` for the body, `limb` for tubes, and `skirt` for a hem open at the back | `bake()` in `bake.py` | `W.of()` in `weights.py` |
+| Hairstyle | — | `tools/head/hull.py` for the outer shape and `hair.py` for the hair textures and overlapping panels | Same files | `head()` in `tools/body/build.py` |
+| Head accessory | `marks` in `head.json` | Add a function returning a component in `tools/head/build.py` | Project the source pixels onto a panel, following `nosepart` | Head bone only |
+| Handheld prop | — | `shapes.py` next to the script. See the custom-prop section in stage 6. A worker model can do this | Flat color | — |
 
-どの部品も「行×列の格子」で、行が高さ、列0が真後ろ。新しい部品も同じ形で返せば、線・骨・書き出しはそのまま動く。
+Components use row-by-column grids. Rows track height, and column 0 is directly behind the character. Return new components in the same format to reuse the outlines, rigging, and export code.
 
-## 前に効いたこと
+## What worked in earlier builds
 
-- **一周の動画と、正面の絵の役を分ける。** 奥行きと後ろは動画から、色と線は絵から取る。
-- **見えにくい下地も、毛や布の絵にする。** 単色の下地は、すき間から黒い板に見える。
-- **服のふちに残る点は、描きすぎではなく「すき間」を疑う。** 背景を派手な色に変え、部品を1つずつ隠して探す。ふちの内がわに、同じ色の受けを1枚置いてふさぐ。
-- **長い帯やたれは、動きごとに前もって計算する。** 腰と脚に玉を並べて、その場で当てるだけでは、帯が脚に沈む。計算した曲がりは、となりの骨と45度までにし、前後のコマでならす。
-- **ゆれる骨は、短く何本もつながない。** 急に頭が沈む動きで裏返る。長めの骨2本にする。
-- **ずっしり見える時は、脚の太さより、横から見た厚みを測る。**
-- **左右で違う服は、違うまま作る。** 帯や結び目を、鏡写しにしない。
-- **横を向いて胴が「く」の字に見える時は、ねじれを受ける範囲を、帯の上から胸の下まで広げる。**
-- **めり込みと足のすべりは、全部のコマで数える。** 数コマおきでは見落とす。
+- **Use the turntable and front illustration for different jobs.** Take depth and the back view from the video, and derive color and contours from the illustration.
+- **Texture the backing with hair or fabric, too.** A flat backing can look like a black panel through gaps.
+- **Investigate gaps when specks appear at clothing edges.** Switch to a bright background and hide components one by one. Fill the gap with a backing panel in the same color just inside the edge.
+- **Precompute the movement of long sashes or hanging fabric for each animation.** Collision spheres on the hips and legs alone can let the sash sink into the legs. Limit the bend between adjacent bones to 45° and smooth it across frames.
+- **Use two longer spring bones for hair.** A chain of short bones can flip when the head drops abruptly.
+- **Measure side-view thickness when the body looks bulky.** Check it before changing leg width.
+- **Keep asymmetric clothes asymmetric.** Preserve the side of a sash or knot.
+- **Spread torso twist from above the sash to below the chest** when the torso bends sharply while turning sideways.
+- **Measure clipping and foot sliding on every frame.** Sparse sampling can miss both.
 
-## 足し終わったら
+## After adding support
 
-段階5の検査を、もとの服と新しい服の両方で通す。目印の表（`05-body.md`）と症状の表に行を足し、新しい下位モデルに、答えを見せずに作らせる。1回で通らなければ、係への注意を増やすのではなく、係に任せている判断を道具へ移す。
+Run the stage 5 checks on both the original and the new outfit. Update the landmark table in `05-body.md` and the troubleshooting table. Have a fresh worker model build the new shape without showing it a completed example. If it fails the first attempt, move the judgment that caused the failure into the tool so the next worker can apply it consistently.

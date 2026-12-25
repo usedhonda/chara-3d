@@ -33,7 +33,7 @@ def move(sk, src, m):
     hp[:, 1] += -lowpass(maximum_filter1d(np.maximum(-up, 0), 7), 1.5); miss = 0.
     for sd in SG:
         # 膝の向きは元の人のまま。骨の長さの割合がちがう分だけ、足首が合うように直す
-        A = hp + Q['hips'].apply(sk.off('hips', sd + 'UpperLeg')); L = [np.linalg.norm(sk.off(sd + a, sd + b)) for a, b in (('UpperLeg', 'LowerLeg'), ('LowerLeg', 'Foot'))]; pole = unit(P0[sd + 'LowerLeg'] - (P0[sd + 'UpperLeg'] + P0[sd + 'Foot']) / 2); K, C, ms = sk.two(A, foot[sd], *L, pole); on = np.concatenate([np.arange(a, b + 1) for a, b in m['contacts'][sd]] or [[]]).astype(int); miss = max(miss, float(ms[on].max()) if len(on) else 0.)   # 空中の足は、届く所まででよい
+        A = hp + Q['hips'].apply(sk.off('hips', sd + 'UpperLeg')); L = [np.linalg.norm(sk.off(sd + a, sd + b)) for a, b in (('UpperLeg', 'LowerLeg'), ('LowerLeg', 'Foot'))]; pole = unit(P0[sd + 'LowerLeg'] - (P0[sd + 'UpperLeg'] + P0[sd + 'Foot']) / 2); K, C, ms = sk.two(A, foot[sd], *L, pole); on = np.concatenate([np.arange(a, b + 1) for a, b in m['contacts'][sd]] or [[]]).astype(int); miss = max(miss, float(ms[on].max()) if len(on) else 0.)   # in midairの足は、届く所まででよい
         for b, a, c in ((sd + 'UpperLeg', A, K), (sd + 'LowerLeg', K, C)):
             d0 = Q[b].apply(unit(sk.off(b, sd + ('LowerLeg' if 'Upper' in b else 'Foot')))); d1 = unit(c - a); x = np.cross(d0, d1); s = np.linalg.norm(x, axis=1, keepdims=True); Q[b] = R.from_rotvec(x / np.maximum(s, 1e-9) * np.arctan2(s, (d0 * d1).sum(1, keepdims=True))) * Q[b]
     # 腕: 胴へ入るコマだけ、ひじを外へ開く
@@ -43,14 +43,14 @@ def move(sk, src, m):
         for deg in range(0, 57, 3): r = R.from_rotvec(ax * np.radians(deg * g)); c = sk.clash(A, A + r.apply(e), A + r.apply(w), Q['chest'], P['chest']); done |= c <= .008; need[~done] = min(deg + 3, 57)
         need = lowpass(maximum_filter1d(need, 17), 3.) if need.max() else need; r = R.from_rotvec(ax * np.radians(need * g)[:, None]); open_[sd] = need.max()
         for b in arm: Q[b] = r * Q[b]
-    P = sk.fk(Q, hp); bad = []; num = dict(腕を開いた度=[int(open_[s]) for s in SG], 脚の届かない長さmm=round(float(miss) * 1000, 1))
+    P = sk.fk(Q, hp); bad = []; num = dict(arm_spread_deg=[int(open_[s]) for s in SG], leg_reach_error_mm=round(float(miss) * 1000, 1))
     slide = sink = 0.
     for sd in SG:
         S = sole(sk, sd, P[sd + 'Foot'], Q[sd + 'Foot']); sink = max(sink, -min(v[:, 1].min() for v in S.values()))
         for a, b in m['contacts'][sd]:   # 軸足は回ってよい。靴底のどこか1点が、床に止まっているか
             if b > a: slide = max(slide, float(np.min([np.linalg.norm(np.diff(v[a:b + 1, [0, 2]], axis=0), axis=1) for v in S.values()], 0).max()))
-    cl = max(float(sk.clash(P[s + 'UpperArm'], P[s + 'LowerArm'], P[s + 'Hand'], Q['chest'], P['chest']).max()) for s in SG); num.update(足のすべりmm毎コマ=round(slide * 1000, 1), 床へのめりこみmm=round(float(sink) * 1000, 1), 腕が胴へ入るmm=round(cl * 1000, 1))
-    for no, s in ((miss > .006, '脚が届かない'), (slide > .012, '着いた足がすべる'), (sink > .008, '足が床に入る'), (cl > .016, '腕が胴に入る')):
+    cl = max(float(sk.clash(P[s + 'UpperArm'], P[s + 'LowerArm'], P[s + 'Hand'], Q['chest'], P['chest']).max()) for s in SG); num.update(foot_slide_mm_per_frame=round(slide * 1000, 1), floor_penetration_mm=round(float(sink) * 1000, 1), arm_penetration_mm=round(cl * 1000, 1))
+    for no, s in ((miss > .006, 'Leg cannot reach'), (slide > .012, 'Planted foot slides'), (sink > .008, 'Foot penetrates the floor'), (cl > .016, 'Arm penetrates the torso')):
         if no: bad.append(s)
     info = dict(name=m['name'], label=m['label'], frames=n, fps=m['fps'], loop=m['loop'], travel=np.round(hp[-1] - hp[0], 3).tolist())
     if m['name'] in HIT or 'kick' in m['name']:   # 技の表: いちばん伸びる手足と、伸びている間のコマ
@@ -65,6 +65,6 @@ def main(vrm, out, names=None):
     D = load(); sk = Skel(vrm); src = {None: Src(D['rest']), **{k: Src(v) for k, v in D['rests'].items()}}; os.makedirs(out, exist_ok=True); T, ng = [], 0
     for m in D['moves']:
         if names and m['name'] not in names: continue
-        c, i, num, bad = move(sk, src[m.get('rest')], m); json.dump(c, open(f'{out}/{m["name"]}.clip.json', 'w'), ensure_ascii=False, separators=(',', ':')); T.append(i); ng += bool(bad); print(f"{m['name']}（{m['label']}）", num, '合格' if not bad else '不合格: ' + '、'.join(bad))
-    json.dump(dict(credit=D['credit'], height=round(float(sk.T['hips'][1]), 3), moves=T), open(out + '/moves.json', 'w'), ensure_ascii=False, indent=1); print('合格' if not ng else f'不合格 {ng}本'); return not ng
+        c, i, num, bad = move(sk, src[m.get('rest')], m); json.dump(c, open(f'{out}/{m["name"]}.clip.json', 'w'), ensure_ascii=False, separators=(',', ':')); T.append(i); ng += bool(bad); print(f"{m['name']}（{m['label']}）", num, 'PASS' if not bad else 'FAIL: ' + '、'.join(bad))
+    json.dump(dict(credit=D['credit'], height=round(float(sk.T['hips'][1]), 3), moves=T), open(out + '/moves.json', 'w'), ensure_ascii=False, indent=1); print('PASS' if not ng else f'FAIL: {ng} moves'); return not ng
 if __name__ == '__main__': sys.exit(0 if main(sys.argv[1], sys.argv[2], sys.argv[3].split(',') if len(sys.argv) > 3 else None) else 1)

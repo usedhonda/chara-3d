@@ -32,7 +32,7 @@ const e = new THREE.Euler(), t = new THREE.Quaternion();
 export function standPose(vrm, E = {}) {
   const q = {}, { R, hipsRest } = vrm.info;
   for (const n in R) { const v = E[n] || [0, 0, 0]; e.set(v[0] * Math.PI / 180, v[1] * Math.PI / 180, v[2] * Math.PI / 180, v[3] || 'ZYX'); q[n] = R[n].p.clone().multiply(t.setFromEuler(e)).multiply(R[n].q); }
-  const h = hipsRest.clone(); if (E._hips) h.y += E._hips;   // 立ち姿の腰の高さ（Tの形との差、m）
+  const h = hipsRest.clone(); if (E._hips) h.y += E._hips;   // 立ち姿の腰の高さ（T-poseとの差、m）
   return { q, hips: h };
 }
 export function tPose(vrm) { const q = {}; for (const n in vrm.info.R) q[n] = new THREE.Quaternion(); return { q, hips: vrm.info.hipsRest.clone() }; }

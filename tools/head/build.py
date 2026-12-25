@@ -1,5 +1,5 @@
 """頭を部品に組み立てる。使い方: build.py 作業フォルダー [出力.pkl]
-先に prep → trace → paint → hull → hair を動かしておく。部品: 顔（目の穴と口の切れ目のある網。頭の横と後ろまで一続き）、白目、黒目、まつ毛、鼻の線、口の中、髪の表と裏、外の線。
+先に prep → trace → paint → hull → hair を動かしておく。部品: 顔（目の穴と口の切れ目のある網。頭の横と後ろまで一続き）、白目、iris、まつ毛、鼻の線、口の中、髪の表と裏、外の線。
 表情は頂点のずれ。長さは「両目の間隔が289画素の顔」を1とした倍率 u と、目・口の実際の幅で割った数で決めるので、別の顔にもそのまま使える。
 座標は正面の絵の画素（X = x-720 右が＋、Y 下が＋、Z 奥が＋）"""
 import sys, pickle; from common import *
@@ -140,20 +140,20 @@ def resample(P, s): P = np.r_[P, P[:1]]; t = np.r_[0, np.cumsum(np.hypot(*np.dif
 def strip(m): i = np.arange(m - 1); return np.concatenate([np.stack([i, i + 1, i + m], 1), np.stack([i + 1, i + m + 1, i + m], 1)])
 
 def paintskin(h, back, ytop, Tw=2560):
-    """顔から頭の後ろまで一続きの絵。正面は選ばれた絵、横は動画のコマ、髪でかくれた所は暗い髪の色（顔の範囲だけは肌の色）"""
+    """顔から頭の後ろまで一続きの絵。正面は選ばれた絵、横は動画のコマ、髪でかくれた所は暗いhair color（顔の範囲だけはskin color）"""
     H, u = h.H, h.u; chin = min(h.chin, h.Y[-1]); y1 = chin + 60; Th = int(round((y1 - ytop) * Tw / 2560)); T = (np.arange(Tw) + .5) / Tw * 360 - 180; yv = ytop + (np.arange(Th) + .5) / Th * (y1 - ytop); a, b = np.meshgrid(T, yv); step = 4; A, B = a[::step, ::step], b[::step, ::step]; P = h.surface(A.ravel(), B.ravel(), back, chin).reshape(*A.shape, 3).astype('float32'); P = cv2.resize(P, (Tw, Th), interpolation=cv2.INTER_LINEAR)
     # 口や鼻の細かい高さの差は S から直す
     skin = cv2.imread(h.W + '/skin.png').astype('float32'); fr = cv2.remap(skin, P[..., 0] + CX, P[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).clip(0, 255); F, M, ang = frames(H); from hair import sample
     j = np.abs(yv - H['marks']['nose_y']) < 60 * u; az = np.degrees(np.unwrap(np.arctan2(P[j][..., 0].mean(0), -P[j][..., 2].mean(0)))); # 見る向き = 頭の中心から見た方角
     Q = P.copy().astype(float); vid = np.concatenate([sample(F, ang, H['scale'], Q[:, i:i + 320], az[i:i + 320], Tw) for i in range(0, Tw, 320)], 1); hc, sk = h.lay['haircol'], h.lay['skincol']; lo, hi = hc @ LUM, sk @ LUM; L = gb(vid, 1.) @ LUM; dark = (L < lo + .5 * (hi - lo)).astype('uint8'); hr = cv2.dilate(cv2.morphologyEx(dark, cv2.MORPH_OPEN, el(int(13 * u) | 1)), el(int(9 * u) | 1)) > 0; rb = vid[..., 2] - vid[..., 0]; ok = ~hr & (vid[..., 2] > 60) & ((rb > .42 * (sk[2] - sk[0])) | (dark > 0)); at = np.abs(a); ok &= (at < 130) & (b < chin + 8); e0, e1 = h.earbox()[1:3]; ok &= ~((at > 72) & (b > e0 + .72 * (e1 - e0)) & (cv2.dilate(dark, el(int(11 * u) | 1)) > 0))   # 耳たぶより下に残った髪の線は使わない
     ws = np.where(b < H['marks']['nose_y'], 72, np.interp(b, [H['marks']['nose_y'], chin - 80 * u, chin], [72, 60, 54])); wf = 1 - SM((at - ws) / 9.); ok &= at > ws - 6; w = np.maximum(ok * 1., (wf > .5) * 1.); src = np.where((wf > .5)[..., None], fr, vid); fill = pushpull(src, w > 0, (2, 4, 8, 16, 32, 64, 128)); smooth = gb(cv2.erode(ok.astype('uint8'), el(3)), 1.2)[..., None]; side = vid * smooth + fill * (1 - smooth); o = fr * wf[..., None] + side * (1 - wf[..., None])
-    # 髪の下地: 顔の範囲と、肌が見えている所のほかは、暗い髪の色
+    # 髪の下地: 顔の範囲と、肌が見えている所のほかは、暗いhair color
     ye = np.mean([h.C['eye'][e]['iris'][1] for e in 'LR']); line = h.hairline(); vis = cv2.morphologyEx(ok.astype('uint8'), cv2.MORPH_CLOSE, el(int(25 * u) | 1)) > 0; vis = cv2.morphologyEx(vis.astype('uint8'), cv2.MORPH_OPEN, el(int(15 * u) | 1)) > 0; et = e0 - 6 * u + 30 * u * np.clip(1 - (at - 82) / 16., 0, 1) ** 2; keep = ((at < 82) & (b > line)) | ((b > et) & (at < np.interp(b, [e0, h.earbox()[2], h.earbox()[2] + 60 * u], [124, 128, 181]))) | (b > chin + 2); sd_ = (.75 * (1 - SM((b - et) / (62 * u))) * SM((at - 78) / 6.))[..., None]; o = o * (1 - sd_ * (1 - np.array([.62, .66, .74]))); k = gb(keep.astype('float32'), 2.2)[..., None]; g = np.random.default_rng(1).normal(0, 2, (Th, Tw, 1)); o = o * k + (np.array(hc) * .82 + g) * (1 - k)
     # あごの裏: 首の影の色
     art = cv2.imread(h.W + '/art.png').astype('float32'); xc = int(CX + h.fx); shade = np.median(art[int(chin + 10 * u):int(chin + 30 * u), xc - int(50 * u):xc + int(50 * u)].reshape(-1, 3), 0); t = SM((b - chin + 1) / 5.)[..., None]; o = o * (1 - t) + shade * t; jw = np.array(h.C['jaw'], float) - [CX, 0]; un = (b > np.interp(P[..., 0], jw[:, 0], jw[:, 1]) + 4 * u) & (P[..., 0] > jw[:, 0].min() + 8 * u) & (P[..., 0] < jw[:, 0].max() - 8 * u) & (P[..., 2] < 0); un |= (at > 92) & (b > chin - 66 * u); sh = np.maximum(np.clip((hi - gb(o, 3.) @ LUM - 16) / 14, 0, 1) * (at > 30), un) * SM((b - H['marks']['nose_y'] - 60 * u) / (20 * u)); sh = gb(sh.astype('float32'), 2.)[..., None]; o = o * (1 - sh) + shade * sh; h.shade = shade; return o.clip(0, 255).astype('uint8'), y1
 
 def eyeparts(h):
-    """白目（肌の奥の板）、黒目、まつ毛"""
+    """白目（肌の奥の板）、iris、まつ毛"""
     O = []; u = h.u
     def plate(e, box, back, f, st):
         x0, x1, y0, y1 = box; gx, gy = np.meshgrid(np.linspace(x0, x1, int((x1 - x0) / st) + 1), np.linspace(y0, y1, int((y1 - y0) / st) + 1)); H_, W_ = gx.shape; i = (np.arange(H_ - 1)[:, None] * W_ + np.arange(W_ - 1)); T = np.concatenate([np.stack([i, i + W_, i + 1], -1), np.stack([i + 1, i + W_, i + W_ + 1], -1)]).reshape(-1, 3); x, y = gx.ravel() + .5 - .5 - CX, gy.ravel(); T = T[(f(x + CX, y) > 0)[T].any(1)]; k, T = np.unique(T, return_inverse=True); T = T.reshape(-1, 3); x, y = x[k], y[k]; V = np.c_[x, y, h.S(x, y) + back]; n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])[:, 2].sum(); return V, (T if n < 0 else T[:, ::-1]), np.c_[(x + CX - x0 + .5) / (x1 - x0), (y - y0 + .5) / (y1 - y0)]
@@ -198,7 +198,7 @@ def nosepart(h):
 
 def hairparts(h, d):
     G, C, A = d['G'], d['C'], d['A']; nv, nu = G.shape[:2]; G2 = np.concatenate([G, G[:, :1]], 1); P = G2.reshape(-1, 3); i, j = np.meshgrid(np.arange(nv - 1), np.arange(nu), indexing='ij'); p = (i * (nu + 1) + j).ravel(); T = np.concatenate([np.stack([p, p + 1, p + nu + 1], 1), np.stack([p + 1, p + nu + 2, p + nu + 1], 1)]); n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); T = T if ((P[T].mean(1) - P.mean(0)) * n).sum() > 0 else T[:, ::-1]; UV = np.stack(np.meshgrid(np.arange(nu + 1) / nu, np.linspace(0, 1, nv)), -1).reshape(-1, 2); th = np.tile(np.arange(nu + 1) * 360. / nu - 180, nv); hc = h.lay['haircol']; tex = np.dstack([C, (A * 255).astype('uint8')]); O = [dict(name='hair_out', V=P, T=T, UV=UV, tex=tex, cut=True, th=th)]
-    # 裏: 暗い髪の色。内がわにもう一枚、少し小さい髪を置いて、すき間から向こうが見えないようにする
+    # 裏: 暗いhair color。内がわにもう一枚、少し小さい髪を置いて、すき間から向こうが見えないようにする
     dk = np.clip(gb(C, 2.) * .30 + np.array(hc) * .60, 0, 255).astype('uint8'); O.append(dict(name='hair_back', V=P + 0, T=T[:, ::-1], UV=UV, tex=np.dstack([dk, tex[..., 3]]), cut=True, th=th)); ax = d['O']; y0, y1 = P[:, 1].min(), P[:, 1].max(); q = SM((P[:, 1] - y0) / (.25 * (y1 - y0))); V = P.copy(); V[:, [0, 2]] = ax[[0, 2]] + (P[:, [0, 2]] - ax[[0, 2]]) * (1 - .07 * q)[:, None]; V[:, 1] -= np.interp(P[:, 1], [y0, y1], [-6, 26]) * h.u; W = C.shape[1]; s = int(W * 4 / 360); A2 = np.roll(A, s, 1).copy(); a = np.abs(np.arange(W) / W * 360 - 180); ey = np.mean([h.C['eye'][e]['iris'][1] for e in 'LR']); A2[:, a < 98] = 0; O.append(dict(name='hair_in', V=V, T=T, UV=UV, tex=np.dstack([(np.roll(C, s, 1) * .62).astype('uint8'), (A2 * 255).astype('uint8')]), two=True, cut=True, th=th)); return O + thick(h, d)
 
 def thick(h, d):
@@ -245,4 +245,4 @@ def build(W):
     for p in O: p['morph'] = {k: v for k, v in p.get('morph', {}).items() if np.abs(v).max() > .02}
     return h, O
 if __name__ == '__main__':
-    W = sys.argv[1]; h, O = build(W); o = sys.argv[2] if len(sys.argv) > 2 else W + '/head.pkl'; pickle.dump(dict(parts=O, neck=h.neck(), shade=h.shade, skin=h.lay['skincol'], u=h.u, chin=h.chin), open(o, 'wb')); print('部品', [(p['name'], len(p['V'])) for p in O])
+    W = sys.argv[1]; h, O = build(W); o = sys.argv[2] if len(sys.argv) > 2 else W + '/head.pkl'; pickle.dump(dict(parts=O, neck=h.neck(), shade=h.shade, skin=h.lay['skincol'], u=h.u, chin=h.chin), open(o, 'wb')); print('Parts', [(p['name'], len(p['V'])) for p in O])

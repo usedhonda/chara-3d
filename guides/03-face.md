@@ -1,38 +1,44 @@
-# 3 顔の立体
+# 3. Reconstruct the face geometry
 
-目的: 一周動画から、キャラクターの顔の立体を作り、検査に合格させる。
+Build the character's face geometry from the head turntable and validate it.
 
-記号:
+- `$V` = `$W/in/turn.mp4`. The first frame is the front view.
+- `$F` = `$W/face`. Write only here during this stage.
+- `$T` = `$S/tools/face`. Keep these tools intact.
 
-- `$V` = `$W/in/turn.mp4`（一周動画。最初のコマが正面）
-- `$F` = `$W/face`（この段階で書いてよいのはここだけ）
-- `$T` = `$S/tools/face`。道具は直さない
+Run `export PY=…` before starting because the scripts read this environment variable. Stay within the specified directories and work without Git or subagents. To magnify an image, use `$PY -I $T/zoom.py IMAGE LEFT TOP WIDTH HEIGHT output.png`. Its scale displays coordinates from the original image.
 
-始める前に `export PY=…`（下の道具は環境変数 PY を読む）。ほかのフォルダーは見ない。git とサブエージェントは使わない。拡大は `$PY -I $T/zoom.py 絵 左 上 幅 高さ 出力.png`（目盛りは元の絵の座標）。
+1. Extract frames by angle with `$PY -I $T/views.py $V $F/views 0 30 45 -30 -45 85 -85`.
+2. Read the following landmarks from the 0° frame. L means the character's left (the right side of the image).
+   - `irisL`, `irisR`: Center of each iris, treating it as a circle.
+   - `eyeInL/R`: Inner corners of the eyes. `eyeOutL/R`: Outer corners where the lids meet, excluding lash tips.
+   - `mouthL/R`: Endpoints of the mouth line. `chin_y`: The height of the chin outline.
+3. Measure the nose from angled views. The illustrated nose line switches sides when the head turns, so it cannot be tracked as one point from the front.
+   - In each of the four ±30° and ±45° frames, read the outermost point of the nose outline on the side it faces. Record `[frame_number, x, y]` in `nose_views`. Ignore the shadow and nostril beneath the nose. If the illustration splits the line into two strokes, read the bend between them at the nose tip.
+   - Set `nose_y` to the mean y coordinate of those four points.
+   - In each ±85° frame, read y at the foremost point of the nose in profile. Average the two y values for `nose_tip_y`.
+   - Check symmetry. Let `m` be the midpoint of the iris x coordinates read from the 0° frame. The 30° pair should sit on opposite sides of `m`, with their distances to it differing by at most 12 pixels. Apply the same check to the 45° pair. Reread the landmarks if this fails.
+4. Fill in `$F/marks.json` using the schema below. Use an absolute path for `video`.
 
-1. `$PY -I $T/views.py $V $F/views 0 30 45 -30 -45 85 -85` で、向きごとのコマを出す。
-2. 0度のコマから読む。L = 本人の左（画面の右がわ）。
-   irisL, irisR = 黒目を丸と見たときの中心。eyeInL/R = 目頭。eyeOutL/R = 目じり（まつ毛の先ではない）。mouthL/R = 口の線の両はし。chin_y = あごの線の高さ。
-3. 鼻は正面からは読まない。絵の鼻の線は、顔が向いた側だけに描かれ、向きが変わると反対側へ移る。だから1つの点として追えない。
-   - 30度・45度の4枚それぞれで、鼻の線がいちばん外（顔の向いている側）へ出ている点を読む → nose_views に [コマ番号, x, y]。鼻の下の影や鼻の穴ではない。線が上下2本に切れている絵では、2本のあいだの折れ目（鼻先）を読む。
-   - nose_y = その4点の高さの平均。
-   - 85度の2枚で、横顔の鼻がいちばん前へ出ている高さ → その平均が nose_tip_y。
-   - 確かめ: 0度のコマで読んだ irisL と irisR の x の真ん中を m とする。30度の2点は m をはさんでほぼ同じ距離（差12画素以内）になる。45度も同じ。ならなければ読み直す。
-4. `$F/marks.json` に書く（video は絶対パス）:
-   {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[コマ,x,y],[コマ,x,y],[コマ,x,y],[コマ,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y,"skin_rb":40}
-5. `$PY -I $T/setup.py $F/marks.json $F/config.json && bash $T/run.sh $F/config.json $F/out`（約1分）。「=== 検査」から下が合否。最後の行が「合格」ならよい（×が1つもないこと。線は、鼻の出方が1枚ごとに手本の85%以上、左右をならして90〜112%、奥のほおの差が平均3画素以下）。`$F/out/relief.jpg` は、上が動画、下が作った顔。緑＋が手本、赤×が作った顔の位置。
-6. **「合格」なら 9 へ進む。ここで終わりで、傾きも数字もいじらない。**
-7. 不合格なら、最初に顔の傾きを直す（これは8の「やり直し」に数えない）。絵の顔がわずかに傾いていると、左右対称の顔はどうしても合わない。
-   `$PY -I $T/straighten.py $V $F/out/read2.npz $F/straight.mp4 $F/marks.json $F/marks2.json`
-   続けて `marks2.json` で 5 と同じことをする（`$F/config2.json` と `$F/out2`）。目印は自動で動かしてあるので読み直さない。合格なら 9 へ。
-8. まだ不合格なら、`out` と `out2` のうち×の少ないほうの設定から続ける。やり直しは合わせて最大3回。
-   - ×の付いた向きの relief.jpg を拡大し、緑＋が本当に鼻・目・口の上にあるかを先に見る。ずれていれば marks を直して 5 からやり直す。
-   - 鼻だけが不合格で、目印は合っているなら、config の "one" と "two" の nose_take（鼻先を前へ出す強さ）だけを 0.2 ずつ動かす。
-   - ほかの数字は変えない。鼻の幅や硬さで合否をごまかすと、鼻が刃になり、口に段が出る。
-   - 3回で合格しなければ、測った数字と relief.jpg、原因の見立てを付けて止まる。
-9. relief.jpg を拡大し、まっすぐな横の段や、板のような鼻がないかを見る。灰色の形で鼻すじが細くとがって見えるのは、この絵柄ではふつう。
+   ```text
+   {"video":"$V","irisL":[x,y],"irisR":[x,y],"eyeInL":[x,y],"eyeInR":[x,y],"eyeOutL":[x,y],"eyeOutR":[x,y],"nose_y":y,"nose_views":[[frame,x,y],[frame,x,y],[frame,x,y],[frame,x,y]],"nose_tip_y":y,"mouthL":[x,y],"mouthR":[x,y],"chin_y":y,"skin_rb":40}
+   ```
+5. Run `$PY -I $T/setup.py $F/marks.json $F/config.json && bash $T/run.sh $F/config.json $F/out` (about a minute). Read the validation section and check that the final line reports a pass with no failing rows. The nose must project at least 85% of the reference in each view and 90–112% when averaged across left and right. The average deviation of the far cheek must be at most 3 pixels. In `$F/out/relief.jpg`, the top shows the video and the bottom shows the reconstruction. Green crosses mark the reference and red crosses mark the reconstructed features.
+6. **If it passes, skip to step 9. Leave the tilt and parameters as they are.**
+7. If validation fails, correct head tilt first. This does not count as a retry in step 8. A symmetric reconstruction cannot align properly if the illustrated face is tilted even slightly.
 
-検査の道具や合格の数字は変えない。
-次の段階へ渡す物: 合格したほうの組 = `marks.json` と `out`、または `marks2.json` と `out2`。
+   ```sh
+   $PY -I $T/straighten.py $V $F/out/read2.npz $F/straight.mp4 $F/marks.json $F/marks2.json
+   ```
 
-報告（6行以内）: 合否、合格した組の名前、回した回数と変えた物、×が付いた行、relief.jpg で気になる所。検査の全文は `$F/check.log` に残す。
+   Repeat step 5 with `marks2.json`, writing `$F/config2.json` and `$F/out2`. The landmarks were recalculated during straightening. Proceed to step 9 if it passes.
+8. If it still fails, continue from the configuration for whichever of `out` and `out2` has fewer failing rows. Take at most three retries in total.
+   - Magnify the failing views in `relief.jpg` and check whether the green marks actually land on the nose, eyes, and mouth. If a mark is off, correct it and repeat from step 5.
+   - If only the nose fails and the landmarks are correct, adjust only `nose_take` in the `one` and `two` sections of the config. This controls nose-tip projection. Use increments of 0.2.
+   - Leave the other values intact. Changing the nose width or stiffness to pass the checks can produce a blade-like nose or ridges around the mouth.
+   - If three retries still fail, stop and report the measurements, `relief.jpg`, and the likely cause.
+9. Magnify `relief.jpg` and check for a straight horizontal ledge or a flat, slab-like nose. In the grayscale geometry for this art style, a narrow, pointed nose bridge is normal.
+
+Keep the validation tools and thresholds intact. Pass the successful pair to the next stage: `marks.json` and `out`, or `marks2.json` and `out2`.
+
+Report in at most six lines: pass or fail, the successful pair, retry count and changes, failing rows, and any concerns seen in `relief.jpg`. Keep the complete validation output in `$F/check.log`.

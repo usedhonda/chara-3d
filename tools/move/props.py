@@ -62,7 +62,7 @@ def fit(q, sk):
     for s in q.get('camera', {}).get('shots', []):
         a = s.get('at')
         if isinstance(a, list): s['at'] = up(a) if isinstance(a[0], (int, float)) else [up(x) if isinstance(x, list) else x for x in a]
-    print(f'背に合わせて、台と物を {dy * 100:+.1f}cm ずらした（台の高さ {h + dy:.3f}m）')
+    print(f'Adjusted table and props by {dy * 100:+.1f} cm to fit character height (table height {h + dy:.3f} m)')
 def export(name, **k):
     """見る道具へ渡す形。色は、光の向きで少し明暗をつけて点ごとに焼く"""
     s = SHAPES[name](**k); out = []

@@ -36,7 +36,7 @@ if kind == 'hands':   # 持っている手だけを、手の向きに合わせ�
         im = cv2.imread(f'{t}/h{i % k}/{j["name"]}.png'); n = int(j['name'][:2]); sd, nm, t0, t1 = H[n]; bar = np.full((36, im.shape[1], 3), 255, np.uint8); cv2.putText(bar, (f'{n + 1}  {sd}  {nm}  {t0:.1f}-{t1:.1f}s', 'back', 'thumb side', f'before  {j["time"]:.2f}s', f'after  {j["time"]:.2f}s')[i % 5], (10, 26), cv2.FONT_HERSHEY_SIMPLEX, .75, (40, 40, 40), 2, cv2.LINE_AA); I.append(np.vstack([bar, im]))
     cv2.imwrite(out, np.vstack([np.hstack(I[i:i + 5]) for i in range(0, len(I), 5)]), [1, 90])
 elif kind == 'show':
-    K = C.get('camera') or sys.exit('この動きには camera が無い。台本に camera を書いて、act.py か walk.py からやり直す'); base = dict(motion=mo, camera=K, size=[int(v) for v in os.environ.get('SIZE', '1080,1350').split(',')])
+    K = C.get('camera') or sys.exit('This motion has no camera. Specify camera in the script and rerun act.py or walk.py.'); base = dict(motion=mo, camera=K, size=[int(v) for v in os.environ.get('SIZE', '1080,1350').split(',')])
     if r:
         T = [float(x) for x in r[0].split(',')]; shots([dict(base, name=f'{i:03d}', time=s) for i, s in enumerate(T)]); I = [cv2.resize(cv2.imread(f'{t}/{i:03d}.png'), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) for i in range(len(T))]; n = min(len(T), int(os.environ.get('COLS', 5))); I += [np.full_like(I[0], 255)] * (-len(I) % n); cv2.imwrite(out, np.vstack([np.hstack(I[i:i + n]) for i in range(0, len(I), n)]), [1, 90])
     else: movie(base, max(s['t'][1] for s in K['shots']))

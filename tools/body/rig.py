@@ -1,5 +1,5 @@
-"""骨組み。絵の姿勢（腕を少し下げた立ち姿）で作った形を、VRM のTの形を基準にした骨で動かす。
-形の座標 = 絵の画素（X 本人の左＋、y 下＋、z 奥＋）。骨の座標 = VRM 1.0 の m（x 本人の左＋、y 上＋、z 前＋）。Tの形で、すべての骨の回転は 0"""
+"""骨組み。絵の姿勢（腕を少し下げた立ち姿）で作った形を、VRM のT-poseを基準にした骨で動かす。
+形の座標 = 絵の画素（X 本人の左＋、y 下＋、z 奥＋）。骨の座標 = VRM 1.0 の m（x 本人の左＋、y 上＋、z 前＋）。T-poseで、すべての骨の回転は 0"""
 import numpy as np
 from scipy.spatial.transform import Rotation as Rot
 I4 = np.array([0, 0, 0, 1.]); SIDES = (('left', 1), ('right', -1)); LIMB = ('Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot', 'Toes')
@@ -41,10 +41,10 @@ class Rig:
     def px(s, P): P = np.asarray(P, float); return np.stack([P[..., 0] / s.S, s.G - P[..., 1] / s.S, -P[..., 2] / s.S], -1)
     def add(s, name, parent, pos, con=None): s.ix[name] = len(s.nodes); s.nodes.append(dict(name=name, parent=parent, pos=np.asarray(pos, float), con=con)); return s
     def at(s, bone, P):
-        """絵の姿勢での位置（画素）を、Tの形での位置にする（bone について動く点として）"""
+        """絵の姿勢での位置（画素）を、T-poseでの位置にする（bone について動く点として）"""
         i = s.ix[bone]; return s.nodes[i]['pos'] + s.D[0][i].T @ (s.m(P) - s.D[1][i])
     def fingers(s, F):
-        """指の骨。Tの形ではまっすぐ外へ（親指は45度前へ）"""
+        """指の骨。T-poseではまっすぐ外へ（親指は45度前へ）"""
         s.freeze(); D, d = [np.array(a) for a in s.D]
         for sd, sg in SIDES:
             h = s.ix[sd + 'Hand']

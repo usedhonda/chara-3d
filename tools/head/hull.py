@@ -10,11 +10,11 @@ def frames(H):
     n = F.shape[2]; F = np.stack([cv2.warpAffine(x, np.float32([[1, 0, -q], [0, 1, 0]]), (n, n), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE) for x, q in zip(F, t)]); M = turn.masks(F)
     # 動画の色を、選ばれた絵の色にそろえる（色ごとの倍率と足し算）
     A = cv2.resize(cv2.imread(W + '/art.png'), (n, n), interpolation=cv2.INTER_AREA); k = M[0] & (np.abs(gb(A, 1) - gb(F[0], 1)).max(2) < 40); G = np.empty_like(F)
-    for c in range(3): x, y = gb(F[0], 1)[..., c][k], gb(A, 1)[..., c][k]; g, o = np.polyfit(x, y, 1); print('色合わせ', 'BGR'[c], round(g, 3), round(o, 1)); G[..., c] = cv2.LUT(F[..., c].reshape(-1, n), (np.arange(256) * g + o).clip(0, 255).astype('uint8')).reshape(F.shape[:3])
+    for c in range(3): x, y = gb(F[0], 1)[..., c][k], gb(A, 1)[..., c][k]; g, o = np.polyfit(x, y, 1); print('color match', 'BGR'[c], round(g, 3), round(o, 1)); G[..., c] = cv2.LUT(F[..., c].reshape(-1, n), (np.arange(256) * g + o).clip(0, 255).astype('uint8')).reshape(F.shape[:3])
     F = G; np.savez(f, F=F, M=M, a=a); return F, M, a
 
 def backside(d, r, F):
-    """顔が見えない後ろ半分の角度と横ずれ。角度は前からなめらかにつなぎ、横ずれは、真逆の向きのコマの輪郭が鏡写しになることから出す"""
+    """顔が見えない後ろ半分の角度とhorizontal offset。角度は前からなめらかにつなぎ、horizontal offsetは、真逆の向きのコマの輪郭が鏡写しになることから出す"""
     from scipy.ndimage import gaussian_filter1d as gf
     N = len(F); f = d['f']; k = np.where(f < 0, f + 360, f); k[:3] = f[:3]; a = np.unwrap(np.radians(r['a'])) * 180 / np.pi; a -= a[0]; a *= 360 / (a[-1] + a[-1] - a[-2]); lim = 88; q = np.where((k <= lim) | (k >= 360 - lim), k, np.nan); ok = np.isfinite(q); i0 = np.flatnonzero(ok[:N//2])[-1]; i1 = N//2 + np.flatnonzero(ok[N//2:])[0]; ix = np.arange(N); g = q.copy(); m = (ix > i0) & (ix < i1); u = (a - a[i0]) / (a[i1] - a[i0]); g[m] = (a + (q[i0] - a[i0]) * (1 - u) + (q[i1] - a[i1]) * u)[m]; g = gf(np.r_[g - 360, g, g + 360], 3)[N:2*N]; g[0] = 0
     M = turn.masks(F); n = F.shape[2]; rows = np.arange(int(.09 * n), int(.34 * n), 6); mid = np.full((N, len(rows)), np.nan); K = np.ones((15, 15), 'uint8')
@@ -50,7 +50,7 @@ def sweep(I, ca, sa, idx, off, th, ys, Rmax, Rmin, nr, step, Ox, Oz, cx):
 def main(W, tip=None):
     H = load(W); F, M, a = frames(H); N, n = len(F), F.shape[2]; s = H['scale']; C = curves(W); L = np.load(W + '/layers.npz'); hair = L['hair']; cfg = H.get('hull', {})
     # 毛先: 正面の絵の髪のかたまりの、いちばん下
-    big_ = biggest(cv2.morphologyEx(hair.astype('uint8'), cv2.MORPH_OPEN, el(int(9 * C['unit']) | 1))); r = np.flatnonzero(big_.sum(1) > 12); tip = float(tip or cfg.get('tip') or r[-1]); top = float(np.flatnonzero(M[0].any(1))[0] * s); H['tip'] = tip; print('髪の上と下（絵の画素）', top, tip); h_ = 4.; nth = 360
+    big_ = biggest(cv2.morphologyEx(hair.astype('uint8'), cv2.MORPH_OPEN, el(int(9 * C['unit']) | 1))); r = np.flatnonzero(big_.sum(1) > 12); tip = float(tip or cfg.get('tip') or r[-1]); top = float(np.flatnonzero(M[0].any(1))[0] * s); H['tip'] = tip; print('top and bottom of hair (image pixels)', top, tip); h_ = 4.; nth = 360
     Mo = np.stack([cv2.morphologyEx(m.astype('uint8'), cv2.MORPH_OPEN, el(9)) > 0 for m in M]); step = 4; k = np.arange(0, N, 3); D = np.stack([vol.signed(Mo[i]) for i in k])[:, ::2]; q = int(n / 2 // step); X = np.arange(-q, q + 1.) * step; ra = np.radians(a[k]); V = vol._carve(np.ascontiguousarray(D), np.cos(ra), np.sin(ra), n / 2, X, X, 1., 3); V = vol.Vol(np.maximum(V, -20), X[0], 0, X[0], step); V.h = step
     # 高さは2画素おき（_carve は D の行ごと）。補間しやすいよう行の間隔を合わせる
     def at(P): p = P.copy(); p[..., 1] = p[..., 1] * step / 2; return V.at(p)
@@ -71,7 +71,7 @@ def main(W, tip=None):
     S = np.zeros_like(B)
     for ax, rev in ((0, 0), (0, 1), (1, 0), (1, 1)): S += dp(np.ascontiguousarray(np.moveaxis(B, ax, 0)[::-1] if rev else np.moveaxis(B, ax, 0)), .35, 3.0)[::-1 if rev else 1].transpose((0, 1, 2) if ax == 0 else (1, 0, 2))
     r = S.argmin(-1).astype('float32') * 1.4 * n / 720; r = cv2.medianBlur(np.concatenate([r[:, -8:], r, r[:, :8]], 1), 5)[:, 8:-8]; deg = np.abs(np.degrees(th)); zone = 1 - SM((deg - 95) / 25.); r = r * zone[None] * SM((rows - yc - 8) / 30.)[:, None]
-    np.savez_compressed(W + '/hull.npz', O=O, th=th, Rh=Rh, depth=r, rows=rows, ncap=ncap, Dc=Dc, tip=tip, top=top, a=a, n=n); v = np.hstack([cv2.applyColorMap((np.clip(r / 90, 0, 1) * 255).astype('uint8'), cv2.COLORMAP_TURBO)]); cv2.imwrite(W + '/hull.jpg', cv2.resize(v, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)); print('外形の中心', O.round(1), '半径 前後左右', Rs[len(Rs)//3, [180, 0, 270, 90]].round(1), '奥へ下げた量の最大', r.max().round(1))
+    np.savez_compressed(W + '/hull.npz', O=O, th=th, Rh=Rh, depth=r, rows=rows, ncap=ncap, Dc=Dc, tip=tip, top=top, a=a, n=n); v = np.hstack([cv2.applyColorMap((np.clip(r / 90, 0, 1) * 255).astype('uint8'), cv2.COLORMAP_TURBO)]); cv2.imwrite(W + '/hull.jpg', cv2.resize(v, None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)); print('silhouette center', O.round(1), 'radii front, back, left, right', Rs[len(Rs)//3, [180, 0, 270, 90]].round(1), 'maximum rearward adjustment', r.max().round(1))
 @nb.njit(cache=True, parallel=True)
 def dp(C, p1, p2):
     n, m, K = C.shape; L = np.empty_like(C); L[0] = C[0]

@@ -1,32 +1,32 @@
-"""正面の絵から、目・まつ毛・黒目・まゆ・口・あごの線を読む。使い方: trace.py 作業フォルダー
+"""正面の絵から、目・まつ毛・iris・まゆ・口・あごの線を読む。使い方: trace.py 作業フォルダー
 要る物: art.png、head.json（marks に browL か browR = まゆの真ん中の線の5点、内がわ→外がわ、art.png の画素）
-できる物: curves.json と、線を絵に重ねた trace.jpg（緑=目のふち、桃=まつ毛の上、青=黒目、橙=まゆ、赤=口、水色=あご）"""
+できる物: curves.json と、線を絵に重ねた trace.jpg（緑=目のふち、桃=まつ毛の上、青=iris、橙=まゆ、赤=口、水色=あご）"""
 import sys; from common import *
 
 def eye(A, M, e, other=None):
     s = 1 if e == 'L' else -1; (ix, iy), (nx, ny), (ox, oy) = M['iris' + e], M['eyeIn' + e], M['eyeOut' + e]; wd = abs(ox - nx); f = gb(A, .7); L = f @ LUM; rb = f[..., 2] - f[..., 0]
     skin = np.median(A[int(iy + .75 * wd) - 6:int(iy + .75 * wd) + 6, int(ix) - 6:int(ix) + 6].reshape(-1, 3), 0); srb = skin[2] - skin[0]
-    # 目の中 = 肌より赤みがずっと少ない所（白目と黒目）
+    # 目の中 = 肌より赤みがずっと少ない所（白目とiris）
     white = (rb < srb * .62) & (L > 150); yy, xx = np.mgrid[:A.shape[0], :A.shape[1]]; q = (xx - nx) * s
     box = (q > -.12 * wd) & (q < 1.06 * wd) & (yy > iy - .42 * wd) & (yy < iy + .42 * wd)
-    # 黒目: 真ん中の高さで左右のはし、真下のはし
+    # iris: 真ん中の高さで左右のはし、真下のはし
     dark = (L < 150) & box; row = np.stack([dark[int(iy) + k] for k in range(4, 22, 3)]).mean(0) > .5
     x0 = x1 = int(ix)
     while row[x0 - 1]: x0 -= 1
     while row[x1 + 1]: x1 += 1
-    rx = (x1 - x0 + 1) / 2; cx = (x0 + x1) / 2; col = np.stack([L[:, int(cx) + k] for k in (-8, 0, 8)]).mean(0); y1 = int(iy); lev = max(165., float(skin @ LUM) - 24)   # 黒目の下が明るい茶色の絵もあるので、肌の明るさから決める
+    rx = (x1 - x0 + 1) / 2; cx = (x0 + x1) / 2; col = np.stack([L[:, int(cx) + k] for k in (-8, 0, 8)]).mean(0); y1 = int(iy); lev = max(165., float(skin @ LUM) - 24)   # irisの下が明るい茶色の絵もあるので、肌の明るさから決める
     while y1 < iy + 1.6 * rx and col[y1 + 1] < lev: y1 += 1
     ry = max(rx * 1.03, min(rx * 1.35, rx * 1.1)); cy = y1 + .5 - ry
     iris = np.hypot((xx - cx) / rx, (yy - cy) / ry) < 1
     m = (white | (iris & (yy > cy - .2 * ry))) & box; m = cv2.morphologyEx(m.astype('uint8'), cv2.MORPH_CLOSE, el(5)); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, el(3)); n, l, st, _ = cv2.connectedComponentsWithStats(m); m = l == l[int(cy), int(cx)]
     xs = np.flatnonzero(m.any(0)); up = np.array([np.flatnonzero(m[:, x])[0] for x in xs], float); lo = np.array([np.flatnonzero(m[:, x])[-1] + 1 for x in xs], float)
-    # 上のふち: 白目の見える列だけを使い、黒目の上は前後からなめらかにつなぐ
+    # 上のふち: 白目の見える列だけを使い、irisの上は前後からなめらかにつなぐ
     ok = np.abs(xs - cx) > rx * 1.02; u = (xs - xs[0]) / np.ptp(xs); co = np.polyfit(u[ok], up[ok], 4, w=np.ones(ok.sum())); fit = np.polyval(co, u); up2 = np.where(ok, up, fit); w = np.clip((np.abs(xs - cx) - rx) / 8, 0, 1); up2 = up * w + fit * (1 - w); up2 = smooth1(up2, 2.5); lo2 = smooth1(np.where(np.abs(np.gradient(lo)) > 6, np.nan_to_num(lo), lo), 3.)
     mid = (up2 + lo2) / 2; up2 = np.minimum(up2, lo2 - .6); P = np.r_[np.c_[xs - .5, up2], np.c_[xs - .5, lo2][::-1]]
     P = np.r_[P[:1], P]; ring = resample(P, 5.)
     if other:   # 反対の目を鏡写しにした形。髪がかかって、目のふちが小さく読めているときだけ使う
         io = np.array(other['iris']); rr = np.array(other['ring'])[:, 0]; ob = (rr.min(), rr.max()); mb = (ring[:, 0].min(), ring[:, 0].max()); mir = lambda P: np.c_[mb[0] + (ob[1] - np.array(P, float)[:, 0]) * (mb[1] - mb[0]) / (ob[1] - ob[0]), (np.array(P, float)[:, 1] - io[1]) * ry / io[3] + cy]; swap = False; Q = mir(other['ring'])[::-1]; area = lambda P: abs(np.sum(P[:, 0] * np.roll(P[:, 1], -1) - P[:, 1] * np.roll(P[:, 0], -1))) / 2
-        if area(ring) < .93 * area(Q): swap = True; ring = Q; xs = np.arange(int(np.ceil(ring[:, 0].min() + .5)), int(ring[:, 0].max() + .5)); e2 = polymask(ring, A.shape[0], A.shape[1]) > .5; xs = xs[e2[:, xs].any(0)]; up2 = np.array([np.flatnonzero(e2[:, x])[0] for x in xs], float); lo2 = np.array([np.flatnonzero(e2[:, x])[-1] for x in xs], float); mid = (up2 + lo2) / 2; print(e, 'の目のふちは、反対の目の形を使った')
+        if area(ring) < .93 * area(Q): swap = True; ring = Q; xs = np.arange(int(np.ceil(ring[:, 0].min() + .5)), int(ring[:, 0].max() + .5)); e2 = polymask(ring, A.shape[0], A.shape[1]) > .5; xs = xs[e2[:, xs].any(0)]; up2 = np.array([np.flatnonzero(e2[:, x])[0] for x in xs], float); lo2 = np.array([np.flatnonzero(e2[:, x])[-1] for x in xs], float); mid = (up2 + lo2) / 2; print(e, ' eyelid contour copied from the opposite eye')
     # まつ毛: 目の外の、つながった暗い所。上のはしを列ごとに読む
     a = np.clip((skin[2] - 45 - f[..., 2]) / 75, 0, 1); d = sdist(ring, 0, 0, A.shape[1], A.shape[0]); zone = (d > -1) & (d < .30 * wd) & (q > -.22 * wd) & (q < 1.32 * wd) & (yy < np.interp(xx, *(np.sort(xs), mid if s else mid)) + .16 * wd)
     k = (a > .35) & zone; n, l, st, _ = cv2.connectedComponentsWithStats(k.astype('uint8')); near = (d < 5) & (yy < iy); best = np.argmax(np.bincount(l[near & k], minlength=n)); lash = l == best; g = np.arange(np.flatnonzero(lash.any(0))[0], np.flatnonzero(lash.any(0))[-1] + 1); top = np.array([np.flatnonzero(lash[:, x])[0] if lash[:, x].any() else np.nan for x in g], float); v = np.isfinite(top); top = np.interp(g, g[v], top[v]); on = (g > xs[0]) & (g < xs[-1]); th = np.interp(g, xs, up2) - top; lim = 1.5 * np.percentile(th[on], 40); bad = on & (th > lim); top = np.where(bad, np.interp(g, g[~bad], top[~bad]), top)   # 髪の束がまつ毛に触れる所で跳ね上がらない
@@ -82,5 +82,5 @@ def main(W):
     json.dump(c, open(W + '/curves.json', 'w')); K = 3; I = cv2.resize(A, None, fx=K, fy=K, interpolation=cv2.INTER_CUBIC); ln = lambda P, col, cl=False, t=2: cv2.polylines(I, [np.rint((np.asarray(P, float) + .5) * K * 8).astype(int)], cl, col, t, cv2.LINE_AA, 3)
     for e in 'LR': q = c['eye'][e]; ln(q['ring'], (0, 170, 0), True); ln(np.array(q['lashtop']).T, (200, 60, 255)); x, y, rx, ry = q['iris']; t = np.linspace(0, 2 * np.pi, 90); ln(np.c_[x + rx * np.cos(t), y + ry * np.sin(t)], (255, 90, 0), True); ln(c['brow'][e], (0, 140, 255), True)
     ln(np.c_[c['lip']['x'], c['lip']['y']], (0, 0, 255)); ln(c['jaw'], (220, 200, 0)); u = c['unit']; x0, x1 = int(M['eyeOutR'][0] - 70 * u), int(M['eyeOutL'][0] + 70 * u); y0, y1 = int(M['irisL'][1] - 150 * u), int(M['chin_y'] + 40 * u); J = I[y0 * K:y1 * K, x0 * K:x1 * K]; cv2.imwrite(W + '/trace.jpg', cv2.resize(J, None, fx=1.5 / K * 1.3, fy=1.5 / K * 1.3, interpolation=cv2.INTER_AREA), [1, 92])
-    print('黒目', {e: [round(v, 1) for v in c['eye'][e]['iris']] for e in 'LR'}, 'まゆを読めた範囲', c['brow']['seen'], c['brow']['good'])
+    print('iris', {e: [round(v, 1) for v in c['eye'][e]['iris']] for e in 'LR'}, 'detected brow span', c['brow']['seen'], c['brow']['good'])
 if __name__ == '__main__': main(sys.argv[1])

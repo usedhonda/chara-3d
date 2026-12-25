@@ -71,4 +71,4 @@ def video(F, pins, extra=None, tr=None):  # F = 輪にしたコマ（最後の�
 if __name__ == '__main__' and sys.argv[1] == '--test':
     for c in sys.argv[2:] or ['rigid', 'speed', 'sway', 'slide']:
         F = turn.fake(c, N=145)[:144]; n = np.arange(144); true = 360 * n / 144 + (6 * np.sin(np.radians(5 * n)) if c == 'speed' else 0); o = video(F, {0: 0.}); q = video(F, {0: 0., 108: true[108]}, tr=o['tr']); e = lambda z: round(float(np.abs(z - true).max()), 2)
-        print(c, '点', len(o['tr']), '| 正面だけ固定: 見当の誤差', e(o['a0']), '→ 計算後', e(o['a']), '| 正面と右を固定:', e(q['a0']), '→', e(q['a']), '| ずれ中央', round(float(np.median(o['R']) * 1024 / F.shape[2]), 2), '|', {k: round(v, 6) for k, v in o['lens'].items()}, flush=True)
+        print(c, 'points', len(o['tr']), '| front anchor only: initial error', e(o['a0']), '→ solved error', e(o['a']), '| front and right anchors:', e(q['a0']), '→', e(q['a']), '| median error', round(float(np.median(o['R']) * 1024 / F.shape[2]), 2), '|', {k: round(v, 6) for k, v in o['lens'].items()}, flush=True)

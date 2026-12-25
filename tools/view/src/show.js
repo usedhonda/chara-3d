@@ -17,7 +17,7 @@ export class CamPath {
     if (Array.isArray(a)) return new V(...a); const h = this.vrm.humanoid, w = n => h.getRawBoneNode(n).getWorldPosition(new V());
     if (a === 'hands') return w('leftHand').add(w('rightHand')).multiplyScalar(.5); if (a === 'feet') { const p = w('leftFoot').add(w('rightFoot')).multiplyScalar(.5); p.y = .16; return p; }
     if (a === 'head') { const p = w('head'); p.y += .07; return p; } if (a === 'chest') return w(h.getRawBoneNode('upperChest') ? 'upperChest' : 'chest'); if (a === 'hips') return w('hips');
-    throw new Error('camera の at は head・chest・hips・hands・feet か [x,y,z]: ' + a);
+    throw new Error('camera.at must be head, chest, hips, hands, feet, or [x,y,z]: ' + a);
   }
   // time 秒のカメラ。dt は前のコマからの秒（体の細かなゆれを追わないように、見る先を少し遅らせる）
   at(time, dt = 0) {

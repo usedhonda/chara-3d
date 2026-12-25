@@ -4,8 +4,8 @@ import sys, os, json; sys.path.insert(0, os.path.dirname(os.path.abspath(__file_
 import numpy as np, props as PR, camera as cam, grip as G
 from skel import *
 ry = lambda a: R.from_rotvec(np.radians(np.asarray(a, float))[:, None] * [0, 1., 0]); rz = lambda a: R.from_rotvec(np.radians(np.asarray(a, float))[:, None] * [0, 0, 1.])
-NAME = dict(left='左手', right='右手', Thumb='親指', Index='人さし指', Middle='中指', Ring='薬指', Little='小指', palm='手のひら')
-TOUCH = dict(table='spot を、台のふちから 4cm 以上内がわ、ほかの物の中心から 13cm 以上離れた所にする', bar='取っ手と器のすきま（26mm 以上）と、取っ手の下のはしから台までのすきま（15mm 以上）をあける。ほかの物が近ければ 5cm 離す', side='持つ高さ（at の 2つ目）を、器の高さの半分にする。ほかの物が近ければ 5cm 離す', tray='盆のふちの近くに、ほかの物を置かない')
+NAME = dict(left='Left hand', right='Right hand', Thumb='thumb', Index='index finger', Middle='middle finger', Ring='ring finger', Little='little finger', palm='palm')
+TOUCH = dict(table='Set spot at least 4 cm inside the table edge and 13 cm from the center of any other prop.', bar='Leave at least 26 mm between the handle and container, and 15 mm between the handle base and the table. Move nearby props 5 cm away.', side='Set the grip height (second component of at) to half the container height. Move nearby props 5 cm away.', tray='Keep other props clear of the tray rim.')
 def handrot(sd, f, p):
     """指先の向き f と手のひらの向き p から、手の向き"""
     g = SG[sd]; f = unit(f); p = unit(p - (p * f).sum(-1, keepdims=True) * f); t = np.cross(p, f) if g > 0 else np.cross(f, p); B = np.stack([f, p, t], -1); A = np.stack([[g, 0, 0], [0, -1, 0], [0, 0, 1]], -1).astype(float); return R.from_matrix(B @ A.T)
@@ -61,7 +61,7 @@ class Act:
             kind, grids, part = 'table', None, None; sp = np.array(e['spot'], float); ang = ((-10, 5, 20, 35), (0, -8, -16, -24, -32, -40))
             def way(turn, tilt): x, u = np.radians([turn, tilt]); f = np.array([-g * np.sin(x) * np.cos(u), np.sin(u), np.cos(x) * np.cos(u)]); return f, -U + f * f[1], sp
             world = lambda W, Q: (np.tile(W, (n, 1)), R.concatenate([Q] * n)); near = [(G.Plane(), U * sp[1], I)] + [x for i in {J[0], J[-1]} for x in solid(sp, i, np.zeros(3), I, [k for k in s.P if s.q['set'][k]['shape'] == 'table'])]
-        else:   # 空中で力を抜いた手
+        else:   # in midairで力を抜いた手
             Q = one(e.get('f', [-g * .25, 0, .97]), e.get('p', [0, -1, 0])); at = np.array(e['spot'], float); return dict(kind='rest', W=np.tile(at - Q.apply([g * .07, -.02, 0]), (n, 1)), Q=R.concatenate([Q] * n), V=G.REST, open=G.REST, way=np.tile(G.REST, (15, 1)), back=np.zeros(3))
         K = G.KIND[kind]; C = [(x, y) for x in ([e['turn']] if 'turn' in e else ang[0]) for y in ([e['tilt']] if 'tilt' in e else ang[1])]; w = [way(*c) for c in C]; q = [one(f, p) for f, p, _ in w]
         rough = [world(o - Q.apply([g * K['a'][0], 0, 0]) + Q.apply([0, .02, 0]), Q) for (_, _, o), Q in zip(w, q)]; T = tired(np.concatenate([a_[J] for a_, _ in rough]), R.concatenate([b_[J] for _, b_ in rough])); T = np.minimum(T.mean(1) + .5 * T.max(1), 60) + np.array([(x / 70) ** 2 + (y / 40) ** 2 for x, y in C]) * .5
@@ -82,7 +82,7 @@ class Act:
     def travel(s, sd, M, a, b, ta, tb, A, cap, Qc, P):
         """手を a から b へ、ta〜tb 秒で動かす。指を開いてから離れ、手が着いてから指を閉じる。物や台に当たらず、腕（肩 A から長さ cap）の届く道のうち、回り道のいちばん小さいものを選ぶ"""
         t = s.t; g = SG[sd]; hold = np.clip((tb - ta) * .16, .03, .13); u = np.clip((t - ta) / (tb - ta - hold), 0, 1); w = ss(u)[:, None]; hill = lambda x: (np.sin(np.pi * np.clip(x, 0, 1)) ** 2)[:, None]; line = a['W'] * (1 - w) + b['W'] * w; Q = slerp(a['Q'], b['Q'], ss((u - .06) / .8)); along = lambda e, x: np.stack([np.interp(ss(x), np.linspace(0, 1, 15), c) for c in e['way'].T], 1); J = np.unique(np.clip(np.r_[np.linspace(ta - .08, tb - .4, 11), np.linspace(tb - .36, tb, 10)] * s.fps, 0, s.n - 1).astype(int)); best = None
-        if tb - ta < .25: print(f"  {NAME[sd]}: {ta:.2f}〜{tb:.2f}秒の間に次の所へ動かせない。from を遅くするか、前の to を早くする")
+        if tb - ta < .25: print(f"  {NAME[sd]}: {ta:.2f}〜{tb:.2f}s: cannot reach the next position. Delay from or move the preceding to earlier.")
         best_c = [9.]
         fine = np.unique(np.clip(np.arange((ta - .08) * s.fps, tb * s.fps + 1, 2), 0, s.n - 1).astype(int))
         def go(k, J=J):   # k = 離れる量, 近づく量, 上へ, 体の側へ, 横へ, 上下を先に（下から来る時は先に上げ、下へ行く時は後で下げる）
@@ -126,7 +126,7 @@ class Act:
                             c = cost(p); b = min(b, (c, p), key=lambda v: v[0])
                             if c <= 1e-4: break
                     o = b[1]
-                s.travel(sd, M, now, o, ta, t0, A, cap, Qc, P); held.append(dict(o, t=(t0, t1), name=e.get('grip') or ('台に置く' if o['kind'] == 'table' else '空中'))); now, free = o, t1 + .12
+                s.travel(sd, M, now, o, ta, t0, A, cap, Qc, P); held.append(dict(o, t=(t0, t1), name=e.get('grip') or ('resting on the table' if o['kind'] == 'table' else 'in midair'))); now, free = o, t1 + .12
                 if nx is None and t1 < t[-1] - .3 or nx is not None and nx['from'] - nx.get('reach', .9) > t1 + lv + .1: s.travel(sd, M, o, rest, free, free + lv, A, sum(l) * .996, Qc, P); now, free = rest, free + lv
             Qu, Qf, inf = sk.arm(sd, Qc, P, M['W'], M['Q']); Q[sd + 'UpperArm'], Q[sd + 'LowerArm'], Q[sd + 'Hand'] = Qu, Qf, M['Q']; s.hands[sd] = dict(W=inf['W'], Q=M['Q'], V=M['V'], held=held, arm=inf); fingers(sk, Q, sd, M['V'])
         for sd in SG: an = np.tile(T[sd + 'Foot'], (n, 1)); Q[sd + 'Foot'] = Q[sd + 'Toes'] = ry(np.zeros(n) + SG[sd] * 6); Q[sd + 'UpperLeg'], Q[sd + 'LowerLeg'], _ = sk.leg(sd, Q['hips'], hips, an, Q[sd + 'Foot'])
@@ -156,7 +156,7 @@ def rows(s, k, t0, t1):
 def advise(s, sd, at):
     """手首が曲がる、届かない、胴に当たる時に、持っている物の置き方（向き yaw と場所）を変えて試し、いちばん小さい変更を、書きかえる行のまま返す"""
     e = next((e for e in s.hands[sd]['held'] if e['t'][0] - .05 <= at <= e['t'][1] + .05 and '.' in e['name']), None)
-    if e is None: return '前後の hands の reach を 0.3 ふやす。同じ文がもう一度出たら、次に持つ物の pos と keys の z を 0.03 へらす'
+    if e is None: return 'Increase reach by 0.3 in the adjacent hands entries. If this repeats, reduce z by 0.03 in pos and keys for the next prop.'
     k = e['name'].split('.')[0]; bad = s.hands[sd]['arm']; w = (bad['wrist'] > 46) | (bad['miss'] > .001) | (bad['clash'] > .008); c = int(np.clip(at * s.fps, 0, s.n - 1)); i = j = c
     while i > max(e['t'][0] * s.fps, c - 90) and w[i - 1]: i -= 1
     while j < min(e['t'][1] * s.fps, c + 90, s.n - 2) and w[j + 1]: j += 1
@@ -167,40 +167,40 @@ def advise(s, sd, at):
         for x, h, z in [(0, 0, 0)] + [tuple(np.eye(3)[u] * v) for u in range(3) for v in (-.03, .03, -.06, .06)]:
             d = np.array([x, h, z]); W = b0 + Y.apply(e['W'][J] - s.base[k][J]) + d; inf = s.sk.arm(sd, Qc, Pj, W, Y * e['Q'][J], still=True)[2]; f = max(inf['wrist'].max() - 52, 0) / 10 + max(inf['miss'].max() - .001, 0) * 500 + max(inf['clash'].max() - .006, 0) * 200; L.append((f + (abs(a) / 30 + np.abs(d).sum() / .04) * .35, inf['wrist'].max(), a, b0 - s.base[k][J] + d, inf))
     f, wr, a, d, inf = min(L, key=lambda v: v[0]); r = rows(s, m, J[0] / s.fps, J[-1] / s.fps)
-    if a == 0 and np.abs(d).max() < 1e-6 or inf['miss'].max() > .003: return f'{m} を {NAME[sd]}の側へ寄せて、体から 25〜32cm 前に置き直す（今の場所は、向きを変えるだけでは直らない）'
-    d = d.mean(0); K = s.q['set'][m].get('keys', []); new = [row([K[i][0], np.array(K[i][1], float) + d, K[i][2] + a, *K[i][3:]]) for i in r]; return (f'{m} の keys の {"・".join(f"{K[i][0]:g}秒" for i in r)}の行を、次に書きかえる（手首は {wr:.0f}度の見込み）: ' + ', '.join(new)) if new else f'{m} の pos を {row(np.array(s.q["set"][m]["pos"], float) + d)}、yaw を {s.q["set"][m].get("yaw", 0) + a:g} にする（手首は {wr:.0f}度の見込み）'
+    if a == 0 and np.abs(d).max() < 1e-6 or inf['miss'].max() > .003: return f'{m}: move it toward the {NAME[sd]} side and place it 25–32 cm in front of the body. Rotating it in place will not fix this.'
+    d = d.mean(0); K = s.q['set'][m].get('keys', []); new = [row([K[i][0], np.array(K[i][1], float) + d, K[i][2] + a, *K[i][3:]]) for i in r]; return (f'{m}: replace the keys rows at {", ".join(f"{K[i][0]:g}s" for i in r)} (estimated wrist bend {wr:.0f}°): ' + ', '.join(new)) if new else f'{m}: set pos to {row(np.array(s.q["set"][m]["pos"], float) + d)} and yaw to {s.q["set"][m].get("yaw", 0) + a:g} (estimated wrist bend {wr:.0f}°).'
 def apart(s, k, l, i, j):
     """重なる2つの物を 2.5cm 離すための、書きかえる行。その時に動いている方（なければ後の物）を動かす"""
     go = lambda x: np.ptp(s.P[x][0][max(i - 20, 0):j + 21], 0).max(); a, b = (l, k) if go(l) >= go(k) else (k, l); d = (s.P[a][0][i:j + 1] - s.P[b][0][i:j + 1]).mean(0) * [1, 0, 1]; d = d / np.linalg.norm(d) * .025 if np.linalg.norm(d) > .01 else np.array([.025, 0, 0]); K = s.q['set'][a].get('keys', []); r = rows(s, a, i / s.fps, j / s.fps)
-    return f'{a} の {"・".join(f"{K[x][0]:g}秒" for x in r)}の行の場所を、次にする: ' + ', '.join(row(np.array(K[x][1], float) + d) for x in r) + ('。最初の置き場所 pos も同じだけずらす' if K[r[0]][1] == s.q['set'][a]['pos'] else '') if r else f'{a} の pos を {row(np.array(s.q["set"][a]["pos"], float) + d)} にする'
+    return f'{a}: update positions in the rows at {", ".join(f"{K[x][0]:g}s" for x in r)}: ' + ', '.join(row(np.array(K[x][1], float) + d) for x in r) + ('. Offset the initial pos by the same amount.' if K[r[0]][1] == s.q['set'][a]['pos'] else '') if r else f'{a}: set pos to {row(np.array(s.q["set"][a]["pos"], float) + d)}.'
 def touch(s, step=2):
-    """指と手のひらが、持つ物に触れているか、どこかに入りこんでいないかを計る。返す: (画面に出す行, 不合格の理由)"""
+    """指と手のひらが、持つ物に触れているか、どこかに入りこんでいないかを計る。返す: (画面に出す行, FAILの理由)"""
     J = np.arange(0, s.n, step); t = s.t[J]; say, bad = [], []; D = G.FING + ('Thumb',); part = lambda i: NAME[D[i // 9]] if i < 45 else NAME['palm']; top = lambda k: s.q['set'].get(k, {}).get('shape') == 'table'
     for sd in SG:
         o = s.hands[sd]; Z, r, _ = s.points(sd, J, o['W'], o['Q'], o['V']); o['Z'], o['r'] = Z, r; d = s.gaps(J, Z, r)
         for e in o['held']:
             m = (t >= e['t'][0]) & (t <= e['t'][1])
             if e['kind'] == 'rest' or not m.any(): continue
-            k = e['name'].split('.')[0]; w = f"{NAME[sd]} {e['name']} {e['t'][0]}〜{e['t'][1]}秒"; tb = [d[b][m] for b in d if top(b)]; y = d[k][m] if k in d else np.min(tb, 0) if tb else Z[m][..., 1] - r - e['top']; on = np.array([(y[:, i * 9:i * 9 + 9].min(1) < .0018).all() for i in range(5)]); need = e['need']; deep = -y.min() * 1000; i = np.unravel_index(y.argmin(), y.shape)[1]
-            say.append(f"  {w}: 触れている指 {on.sum()}本（{'・'.join(NAME[f] for f, v in zip(D, on) if v) or 'なし'}）、めりこみ 最大{max(deep, 0):.1f}mm、手の向き turn {e['turn'][0]:.0f}・tilt {e['turn'][1]:.0f}")
-            if on.sum() < need: bad.append(f"{w}: 触れている指が {on.sum()}本しかない（{need}本以上）。{TOUCH[e['kind']]}")
+            k = e['name'].split('.')[0]; w = f"{NAME[sd]} {e['name']} {e['t'][0]}–{e['t'][1]}s"; tb = [d[b][m] for b in d if top(b)]; y = d[k][m] if k in d else np.min(tb, 0) if tb else Z[m][..., 1] - r - e['top']; on = np.array([(y[:, i * 9:i * 9 + 9].min(1) < .0018).all() for i in range(5)]); need = e['need']; deep = -y.min() * 1000; i = np.unravel_index(y.argmin(), y.shape)[1]
+            say.append(f"  {w}: {on.sum()} fingers in contact ({', '.join(NAME[f] for f, v in zip(D, on) if v) or 'none'}), max penetration {max(deep, 0):.1f} mm, hand turn {e['turn'][0]:.0f}°, tilt {e['turn'][1]:.0f}°.")
+            if on.sum() < need: bad.append(f"{w}: only {on.sum()} fingers in contact (need at least {need}). {TOUCH[e['kind']]}")
             if k in s.P and s.shape[k].get('lid'):   # 器の口の上に、指が出ていないか
                 p, rot = s.P[k][0][J[m]], s.P[k][1][J[m]].inv(); u = np.min([G.Lid(*s.shape[k]['lid']).d(rot.apply(Z[m][:, c] - p)) for c in range(45)], 1); c = int(u.argmin())
-                if u.min() < -.004: bad.append(f"{w}: {part(c)}が {k} の口の上に {-u.min() * 1000:.0f}mm 出る。turn・tilt を書いていたら消す。無ければ、{k} の持つ所 at を 1cm 下げる")
-            if deep > 2.6: bad.append(f"{w}: {part(i)}が {deep:.1f}mm めりこむ")
+                if u.min() < -.004: bad.append(f"{w}: {part(c)} extends {-u.min() * 1000:.0f} mm above the rim of {k}. Remove any turn or tilt overrides. Otherwise, lower the grip point at by 1 cm.")
+            if deep > 2.6: bad.append(f"{w}: {part(i)} penetrates by {deep:.1f} mm.")
         for k, y in d.items():   # 持っていない間の、ぶつかり
             free = np.ones(len(J), bool)
             for e in o['held']: free &= ~((t >= e['t'][0]) & (t <= e['t'][1]) & (e['name'].split('.')[0] == k or e['kind'] == 'table' and top(k)))
             y = np.where(free[:, None], y, 9.)
-            if y.min() < -.0045: i = np.unravel_index(y.argmin(), y.shape)[1]; u = np.flatnonzero(y.min(1) < -.0045); e = min(o['held'], key=lambda e: min(abs(e['t'][0] - t[u[0]]), abs(e['t'][1] - t[u[-1]])), default=None); x = e and (f"その時は {e['name']} を持っている。{k} を 3cm 離して置く" if e['t'][0] - .01 <= t[u[0]] <= e['t'][1] + .01 else f"{e['name']} の reach と leave を 0.3 ふやす。同じ文がもう一度出たら、{k} の pos（動かす物なら keys も）の x を {'-' if sd == 'left' else '+'}0.04 ずらす"); bad.append(f"{NAME[sd]}の{part(i)}が {k} に {-y.min() * 1000:.0f}mm 入る（{t[u[0]]:.1f}〜{t[u[-1]]:.1f}秒）。{x or ''}")
+            if y.min() < -.0045: i = np.unravel_index(y.argmin(), y.shape)[1]; u = np.flatnonzero(y.min(1) < -.0045); e = min(o['held'], key=lambda e: min(abs(e['t'][0] - t[u[0]]), abs(e['t'][1] - t[u[-1]])), default=None); x = e and (f"The hand is holding {e['name']} then. Move {k} 3 cm away." if e['t'][0] - .01 <= t[u[0]] <= e['t'][1] + .01 else f"{e['name']}: increase reach and leave by 0.3. If this repeats, move the x coordinate of {k} in pos (and in keys if animated) by {'-' if sd == 'left' else '+'}0.04 m."); bad.append(f"{NAME[sd]} {part(i)} penetrates {k} by {-y.min() * 1000:.0f} mm ({t[u[0]]:.1f}–{t[u[-1]]:.1f}s). {x or ''}")
     for k, (p, rot) in s.P.items():   # だれも持っていないのに動く物
         if s.q['set'].get(k, {}).get('on'): continue
         go = np.r_[False, (np.linalg.norm(np.diff(p[J], axis=0), axis=1) > .0004) | ((rot[J[:-1]].inv() * rot[J[1:]]).magnitude() > .002)]
         for sd in SG:
             for e in s.hands[sd]['held']: go &= ~((t >= e['t'][0] - .01) & (t <= e['t'][1] + .01) & (e['name'].split('.')[0] == k))
-        if go.any(): u = np.flatnonzero(go); bad.append(f'{k} が、手で持っていない間に動く（{t[u[0]]:.1f}〜{t[u[-1]]:.1f}秒）。hands の from〜to を、動く時間より前後に 0.05 秒ずつ長くする')
+        if go.any(): u = np.flatnonzero(go); bad.append(f'{k} moves without being held ({t[u[0]]:.1f}–{t[u[-1]]:.1f}s). Extend the hands interval 0.05 seconds before and after the movement.')
     a, b = [s.hands[k]['Z'][::2, :45] for k in ('left', 'right')]; rr = s.hands['left']['r'][:45, None] + s.hands['right']['r'][:45]; near = np.array([(np.linalg.norm(x[:, None] - y[None], axis=2) - rr).min() for x, y in zip(a, b)])
-    if near.min() < -.003: bad.append(f'左右の指が {-near.min() * 1000:.0f}mm 重なる（{t[::2][near.argmin()]:.1f}秒）')
+    if near.min() < -.003: bad.append(f'Fingers from opposite hands overlap by {-near.min() * 1000:.0f} mm ({t[::2][near.argmin()]:.1f}s).')
     return say, bad
 def pours(s):
     """注いだ水が、重力でまっすぐ落ちて、器の口の中に入るか。view/src/stage.js と同じ計算"""
@@ -211,19 +211,19 @@ def pours(s):
             vy = -np.minimum(e[:, 1], 0) * v; h = p[:, 1] - y0; d = np.where(h > 0, (np.sqrt(vy ** 2 + 2 * 9.8 * np.maximum(h, 0)) - vy) / 9.8, 0); q = p + e * v * d[:, None]; on = np.any([(s.t > x + .1) & (s.t < z - .1) for x, z in a['t']], 0) & (h > 0); o = (q - (s.P[k][0] if k in s.P else b))[:, [0, 2]]; f = np.where(on, np.linalg.norm(o, axis=1) - r, -1)
             if f.max() > worst[0]: i = int(f.argmax()); worst = (f.max(), i, o[on].mean(0))
         if worst[1] is not None:
-            f, i, o = worst; m = a['from'].split('.')[0]; K = s.q['set'][m].get('keys', []); t0, t1 = next((x, z) for x, z in a['t'] if x <= s.t[i] <= z); R_ = rows(s, m, t0, t1); d = np.array([-o[0], 0, -o[1]]); bad.append(f"{a['from']} から落ちる水が、{k} の口から {f * 1000:.0f}mm 外れる（{s.t[i]:.1f}秒）。{m} の keys の {'・'.join(f'{K[x][0]:g}秒' for x in R_)}の行の場所を、次にする: " + ', '.join(row(np.array(K[x][1], float) + d) for x in R_))
+            f, i, o = worst; m = a['from'].split('.')[0]; K = s.q['set'][m].get('keys', []); t0, t1 = next((x, z) for x, z in a['t'] if x <= s.t[i] <= z); R_ = rows(s, m, t0, t1); d = np.array([-o[0], 0, -o[1]]); bad.append(f"Water from {a['from']} misses the opening of {k} by {f * 1000:.0f} mm ({s.t[i]:.1f}s). Update the positions in {m} keys at {', '.join(f'{K[x][0]:g}s' for x in R_)}: " + ', '.join(row(np.array(K[x][1], float) + d) for x in R_))
     return bad
 def check(s):
     """手と物の触れ方、手首の曲がり、腕の届かない長さ、足のすべりを、全コマで測る"""
     sk = s.sk; P = sk.fk(s.Q, s.hips); z = sk.scale; out = {}; say, hit = touch(s); hit += pours(s); print('\n'.join(say))
     for sd in SG:
         inf = s.hands[sd]['arm']; W = P[sd + 'Hand']; v = np.linalg.norm(np.diff(W, axis=0), axis=1) * s.fps; ac = np.linalg.norm(np.diff(W, 2, axis=0), axis=1) * s.fps ** 2; ev = np.linalg.norm(np.diff(P[sd + 'LowerArm'], axis=0), axis=1) * s.fps; a = P[sd + 'Foot']; out[sd] = dict(miss_mm=round(inf['miss'].max() * 1000, 2), hand_speed=round(v.max(), 2), hand_acc=round(ac.max(), 1), acc_at=round(float(s.t[ac.argmax()]), 1), elbow_speed=round(ev.max(), 2), wrist=round(inf['wrist'].max(), 0), wrist_at=round(float(s.t[inf['wrist'].argmax()]), 1), clash_mm=round(inf['clash'].max() * 1000, 1), clash_at=round(float(s.t[inf['clash'].argmax()]), 2), foot_slip_mm=round(float(np.linalg.norm(a - a[0], axis=1).max() * 1000), 2))
-        at = lambda x: f'{s.t[x.argmax()]:.1f}秒'; o = out[sd]; n_ = NAME[sd]
-        if o['miss_mm'] >= 3: hit.append(f"{n_}が {o['miss_mm']:.0f}mm 届かない（{at(inf['miss'])}）。{advise(s, sd, s.t[inf['miss'].argmax()])}")
-        if o['wrist'] >= 65: hit.append(f"{n_}首が {o['wrist']:.0f}度 曲がる（{at(inf['wrist'])}）。{advise(s, sd, s.t[inf['wrist'].argmax()])}")
-        if o['clash_mm'] >= 12: hit.append(f"{n_}の腕が胴へ {o['clash_mm']:.0f}mm 入る（{at(inf['clash'])}）。{advise(s, sd, s.t[inf['clash'].argmax()])}")
-        if o['hand_acc'] >= 40: hit.append(f"{n_}が急に動く（{o['acc_at']:.1f}秒）。その前後の hands の reach か leave を 0.3 ふやす。物の keys の間が 0.5 秒より短ければ広げる")
-        if o['foot_slip_mm'] >= 3: hit.append(f"{n_}の側の足が {o['foot_slip_mm']:.0f}mm すべる。shift と lean を小さくする")
+        at = lambda x: f'{s.t[x.argmax()]:.1f}s'; o = out[sd]; n_ = NAME[sd]
+        if o['miss_mm'] >= 3: hit.append(f"{n_} is {o['miss_mm']:.0f} mm short of its target ({at(inf['miss'])}). {advise(s, sd, s.t[inf['miss'].argmax()])}")
+        if o['wrist'] >= 65: hit.append(f"{n_} bends {o['wrist']:.0f}° at the wrist ({at(inf['wrist'])}). {advise(s, sd, s.t[inf['wrist'].argmax()])}")
+        if o['clash_mm'] >= 12: hit.append(f"{n_} arm penetrates the torso by {o['clash_mm']:.0f} mm ({at(inf['clash'])}). {advise(s, sd, s.t[inf['clash'].argmax()])}")
+        if o['hand_acc'] >= 40: hit.append(f"{n_} moves abruptly ({o['acc_at']:.1f}s). Increase the adjacent hands reach or leave by 0.3. Space prop keys at least 0.5 seconds apart.")
+        if o['foot_slip_mm'] >= 3: hit.append(f"{n_} side foot slides {o['foot_slip_mm']:.0f} mm. Reduce shift and lean.")
     # 前腕が道具や台に入りこんでいないか、道具どうしが重なっていないか（6コマおき）
     J = np.arange(0, s.n, 6); V = {k: np.unique(np.concatenate([np.array(p['v'], float).reshape(-1, 3) for p in s.defs[k]['parts'] if not p.get('level')]).round(3), axis=0) for k in s.P}
     W3 = lambda k: s.P[k][0][J][:, None] + np.stack([s.P[k][1][J].apply(np.tile(v, (len(J), 1))) for v in V[k]], 1)
@@ -236,7 +236,7 @@ def check(s):
             if table: lo, hi = X.min(1), X.max(1); d = np.max([np.where(((q > lo) & (q < hi))[:, [0, 2]].all(1) & (q[:, 1] < hi[:, 1]) & (q[:, 1] > hi[:, 1] - .12), np.minimum(hi[:, 1] - q[:, 1], np.minimum(q[:, 2] - lo[:, 2], hi[:, 2] - q[:, 2])), 0) for q in [E + (W - E) * u for u in (.4, .6, .8, 1.)]], 0)
             else: A, D = E, W - E; u = np.clip(((X - A[:, None]) * D[:, None]).sum(2) / (D * D).sum(1)[:, None], 0, 1); d = np.maximum(.028 * z - np.linalg.norm(X - A[:, None] - D[:, None] * u[..., None], axis=2), 0).max(1)
             d[use] = 0
-            if d.max() > .008: hit.append(f'{NAME[sd]}の前腕が {k} に {d.max() * 1000:.0f}mm 入る（{s.t[J][d.argmax()]:.1f}秒）')
+            if d.max() > .008: hit.append(f'{NAME[sd]} forearm penetrates {k} by {d.max() * 1000:.0f} mm ({s.t[J][d.argmax()]:.1f}s).')
     N = [k for k in s.P if s.q['set'][k]['shape'] != 'table']
     for a, k in enumerate(N):
         for l in N[a + 1:]:
@@ -245,7 +245,7 @@ def check(s):
             from scipy.spatial import cKDTree
             c = lambda X, Y: ((np.abs(X[:, None, 1] - Y[None, :, 1]) < .012) & (np.hypot(*(X[:, None, [0, 2]] - np.median(Y[:, [0, 2]], 0)).transpose(2, 0, 1)) < .82 * np.hypot(*(Y[None][:, :, [0, 2]] - np.median(Y[:, [0, 2]], 0)).transpose(2, 0, 1)))).any()
             bad_ = [j for j in m if cKDTree(A[j]).query(B[j])[0].min() < .006 and c(A[j], B[j]) and c(B[j], A[j])]
-            if bad_: hit.append(f'{k} と {l} が重なる（{s.t[J][bad_[0]]:.1f}〜{s.t[J][bad_[-1]]:.1f}秒）。{apart(s, k, l, J[bad_[0]], J[bad_[-1]])}')
-    print('数字:', json.dumps(out, ensure_ascii=False)); print('合格' if not hit else '不合格。直す所は次の %d つ' % len(hit)); [print(f'  {i + 1}.', h) for i, h in enumerate(hit)]; return not hit
+            if bad_: hit.append(f'{k} overlaps {l} ({s.t[J][bad_[0]]:.1f}–{s.t[J][bad_[-1]]:.1f}s). {apart(s, k, l, J[bad_[0]], J[bad_[-1]])}')
+    print('Metrics:', json.dumps(out, ensure_ascii=False)); print('PASS' if not hit else 'FAIL. Fix the following %d issues' % len(hit)); [print(f'  {i + 1}.', h) for i, h in enumerate(hit)]; return not hit
 if __name__ == '__main__':
-    sk = Skel(sys.argv[1]); q = json.load(open(sys.argv[2])); PR.load(q, os.path.dirname(sys.argv[2])); PR.fit(q, sk); a = Act(sk, q); c = a.run(); fine = cam.put(c, q, os.path.dirname(sys.argv[2])); json.dump(c, open(sys.argv[3], 'w'), ensure_ascii=False, separators=(',', ':')); ok = check(a) and fine; print(sys.argv[3], os.path.getsize(sys.argv[3]) // 1000, 'KB', c['frames'], 'コマ'); sys.exit(0 if ok else 1)
+    sk = Skel(sys.argv[1]); q = json.load(open(sys.argv[2])); PR.load(q, os.path.dirname(sys.argv[2])); PR.fit(q, sk); a = Act(sk, q); c = a.run(); fine = cam.put(c, q, os.path.dirname(sys.argv[2])); json.dump(c, open(sys.argv[3], 'w'), ensure_ascii=False, separators=(',', ':')); ok = check(a) and fine; print(sys.argv[3], os.path.getsize(sys.argv[3]) // 1000, 'KB', c['frames'], 'frames'); sys.exit(0 if ok else 1)

@@ -107,7 +107,7 @@ def strap(o, x, y, N, q, c, sc):
         inn = np.clip(d * sc + .5, 0, 1)[..., None]; ln = np.clip((.75 - np.abs(d)) * sc + .5, 0, 1)[..., None] * .85; w = np.array(c['shirt'], float) + fuzz * .3; keep = near(o, [c['green']], 40)[..., None] | (o.max(-1, keepdims=True) < np.array(c['shirt']).min() - 40); j = np.where(keep, w, o); m = g * inn + j * (1 - inn); m = m * (1 - ln) + np.array(c['line_dark'], float) * ln; use = (up * (x * sg > 0) * (d > -6))[..., None]; o = o * (1 - use) + m * use
     return o
 def skinpaint(g, o, X, N, base, y, c):
-    """手: 肌の色に、手のひら側のうすい赤み、つめ、指のまた"""
+    """手: skin colorに、手のひら側のうすい赤み、つめ、指のまた"""
     h, w = o.shape[:2]; L = lambda *v: np.array(v, float); s_ = .5 * ss((np.abs(N[..., 1]) * .4 + np.clip(-N[..., 0] * g.sg, 0, 1) * .8 - .3) / .5)[..., None]; warm = base * L(.90, .93, .985); p = base * (1 - s_) + warm * s_ + np.random.default_rng(2).normal(0, 1.1, (h, w, 1))
     if g.kind == 'forearm': u = np.linspace(0, 1, h)[:, None, None] / g.fa; top = 1 - ss((u - .10) / .10); k = .35 * (1 - ss((u - .85) / .2)); return (o * k + p * (1 - k)) * (1 - top * .12)
     if g.kind == 'finger':

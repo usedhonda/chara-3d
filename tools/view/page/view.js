@@ -7,7 +7,11 @@ const $ = s => document.querySelector(s), P = new URLSearchParams(location.hash.
 const read = id => { const e = $(id), t = e.textContent.trim(); e.remove(); return t; };
 const bin = Uint8Array.from(atob(read('#vrm')), c => c.charCodeAt(0)), cfg = JSON.parse(read('#config')), CLIPS = JSON.parse(read('#clips')), ROOMS = JSON.parse(read('#rooms'));
 const FACE = { 'ふつう': {}, '笑顔': { happy: 1 }, 'わらう': { laugh: 1 }, 'にっこり': { joy: 1 }, 'おだやか': { relaxed: 1 }, 'むっ': { angry: 1 }, 'しょんぼり': { sad: 1 }, 'びっくり': { surprised: 1 }, '目をとじる': { blink: 1 }, 'ウインク': { blinkLeft: 1 }, 'ウインク（右）': { blinkRight: 1 }, '気合い': { kiai: 1 } };
-const MOUTH = ['aa', 'ih', 'ou', 'ee', 'oh'], KANA = ['あ', 'い', 'う', 'え', 'お'], SPEED = { 'ふつう': 1, '半分': .5, '4分の1': .25 }, BACK = .45, LENS = 24;
+const MOUTH = ['aa', 'ih', 'ou', 'ee', 'oh'], SPEED = { 'ふつう': 1, '半分': .5, '4分の1': .25 }, BACK = .45, LENS = 24;
+const VIEW_LABEL = { '全身': 'Full Body', '上半身': 'Upper Body', '顔': 'Face' };
+const FACE_LABEL = { 'ふつう': 'Neutral', '笑顔': 'Smile', 'わらう': 'Laugh', 'にっこり': 'Joy', 'おだやか': 'Relaxed', 'むっ': 'Angry', 'しょんぼり': 'Sad', 'びっくり': 'Surprised', '目をとじる': 'Close Eyes', 'ウインク': 'Left Wink', 'ウインク（右）': 'Right Wink', '気合い': 'Intense' };
+const SPEED_LABEL = { 'ふつう': '1×', '半分': '½×', '4分の1': '¼×' };
+const lookup = (labels, name) => Object.keys(labels).find(key => labels[key] === name) || name;
 (async () => {
   // 細かく描いて縮める。髪のふちがなめらかになる
   const rn = new THREE.WebGLRenderer({ antialias: true, stencil: true, preserveDrawingBuffer: TEST }); let ratio = TEST ? Math.min(devicePixelRatio, 2) : Math.min(Math.max(devicePixelRatio * 1.5, 2), 3); rn.setPixelRatio(ratio); document.body.prepend(rn.domElement);
@@ -38,12 +42,12 @@ const MOUTH = ['aa', 'ih', 'ou', 'ee', 'oh'], KANA = ['あ', 'い', 'う', 'え'
   for (const e of ['pointerdown', 'wheel']) rn.domElement.addEventListener(e, grab, { capture: true, passive: true });
   const row = (id, L, f) => { const el = $(id); for (const [key, label] of L) { const b = document.createElement('button'); b.textContent = label; b.dataset.k = key; b.onclick = () => f(key); el.append(b); } marks[id] = k => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === String(k))); };
   const has = n => !!em?.getExpression(n);
-  row('#view', Object.keys(VIEW).map(n => [n, n]), n => view(n));
-  row('#face', Object.keys(FACE).filter(n => Object.keys(FACE[n]).every(has)).map(n => [n, n]), n => { st.face = n; marks['#face'](n); });
-  row('#mouth', MOUTH.map((n, i) => [n, KANA[i]]), n => { st.mouth = st.mouth === n ? null : n; marks['#mouth'](st.mouth); });
-  row('#pose', [['stand', '立つ'], ['T', 'Tの形']], n => { st.pose = n; stop(); marks['#pose'](n); });
+  row('#view', Object.keys(VIEW).map(n => [n, VIEW_LABEL[n]]), n => view(n));
+  row('#face', Object.keys(FACE).filter(n => Object.keys(FACE[n]).every(has)).map(n => [n, FACE_LABEL[n]]), n => { st.face = n; marks['#face'](n); });
+  row('#mouth', MOUTH.map((n, i) => [n, ['A', 'I', 'U', 'E', 'O'][i]]), n => { st.mouth = st.mouth === n ? null : n; marks['#mouth'](st.mouth); });
+  row('#pose', [['stand', 'Standing'], ['T', 'T-pose']], n => { st.pose = n; stop(); marks['#pose'](n); });
   row('#motion', CLIPS.map((c, i) => [String(i), c.label || c.name]), i => play(+i));
-  row('#speed', Object.keys(SPEED).map(n => [n, n]), n => { st.speed = SPEED[n]; marks['#speed'](n); });
+  row('#speed', Object.keys(SPEED).map(n => [n, SPEED_LABEL[n]]), n => { st.speed = SPEED[n]; marks['#speed'](n); });
   if (!CLIPS.length) document.querySelectorAll('#motion,[data-motion]').forEach(e => (e.closest('.r') || e).style.display = 'none');
 
   const tog = (id, key) => { const b = $(id); marks[id] = () => b.classList.toggle('on', !!st[key]); b.onclick = () => { st[key] = !st[key]; marks[id](); }; };
@@ -127,15 +131,20 @@ const MOUTH = ['aa', 'ih', 'ou', 'ee', 'oh'], KANA = ['あ', 'い', 'う', 'え'
   }
   for (const x of em?.expressions || []) x.overrideBlink = 'none';  // 笑顔とまばたきの足し引きは、この下で自分でする
   reset(); addEventListener('resize', () => { fit(); });
-  if (P.has('view') || P.has('a')) view(P.get('view') || '全身', (+P.get('a') || 0) * Math.PI / 180);
+  if (P.has('view') || P.has('a')) {
+    const name = lookup(VIEW_LABEL, P.get('view'));
+    view(Object.hasOwn(VIEW, name) ? name : '全身', (+P.get('a') || 0) * Math.PI / 180);
+  }
   msg.remove();
   let last = performance.now(), slow = 0;
   const loop = () => { const n = performance.now(), dt = Math.min((n - last) / 1000, .1); last = n; tick(dt); draw(); if (ratio > 1 && slow !== null) { slow = Math.max(0, slow + (dt > .024 ? 1 : -1)); if (slow > 90) { ratio = Math.max(1, ratio / 1.5); rn.setPixelRatio(ratio); fit(); slow = ratio > 1 ? 0 : null; } } requestAnimationFrame(loop); };  // 重い時だけ細かさを下げる
   // 試験では自動で進めず、決まった時間だけ外から進める
   window.chara = { vrm, cam, rn, sc, oc, reset, view, play, run: s => { for (let i = 0; i < Math.round(s * 60); i++) tick(1 / 60); draw(); }, draw, get state() { return st; }, clips: CLIPS.map(c => c.label), frames: CLIPS.map(c => c.frames) };
-  // #play=0&t=9&view=全身&a=30&face=笑顔 のように（向きを書くと、カメラワークは止まる。cam=1 で動かす）、開いた時の様子を指定できる（test を付けると、その時刻で止まる）
-  if (P.has('face') && FACE[P.get('face')]) { st.face = P.get('face'); marks['#face'](st.face); }
+  // Set the opening state with #play=0&t=9&view=Full%20Body&a=30&face=Smile.
+  // Setting an angle disables the animated camera; restore it with cam=1. Set test to freeze at the specified time.
+  const face = lookup(FACE_LABEL, P.get('face'));
+  if (Object.hasOwn(FACE, face)) { st.face = face; marks['#face'](st.face); }
   if (P.has('cam')) { st.cine = P.get('cam') !== '0'; marks['#cine'](); }
   if (P.has('play') && CLIPS[+P.get('play')]) play(+P.get('play'));
   if (TEST) window.chara.run(+P.get('t') || .5); else loop();
-})().catch(e => { console.error(e); msg.textContent = '表示できませんでした: ' + e.message; });
+})().catch(e => { console.error(e); msg.textContent = 'Unable to load the viewer: ' + e.message; });

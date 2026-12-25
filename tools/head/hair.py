@@ -1,5 +1,5 @@
 """髪の面と、一周の絵、抜き型を作る。使い方: hair.py 作業フォルダー
-先に hull.py を動かしておく。できる物: hair.npz（G 面の点 [行,角度,3]、C 絵、A 抜き型、S 内がわの頭に使う一周の絵、th、v）、hair.jpg（確かめの絵: 上=髪の絵、中=抜き型、下=抜いた所の奥に見える絵）
+先に hull.py を動かしておく。できる物: hair.npz（G 面の点 [行,角度,3]、C 絵、A 抜き型、S 内がわの頭に使う一周の絵、th、v）、hair.jpg（確かめの絵: 上=hair texture、中=抜き型、下=抜いた所の奥に見える絵）
 座標は正面の絵の画素。角度 0 = 正面、＋ = 本人の左"""
 import sys; from common import *
 from hull import frames
@@ -67,7 +67,7 @@ def main(W):
     pano = sample(F, a, s, Q, T, TW); frontc = cv2.remap(art, (Q[..., 0] + CX).astype('float32'), Q[..., 1].astype('float32'), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).clip(0, 255)
     fm = cv2.remap(gb(L['hair'].astype('float32'), .6), (P[..., 0] + CX).astype('float32'), P[..., 1].astype('float32'), cv2.INTER_LINEAR)
     e1, e0 = cfg.get('front', [32, 50]); wf = 1 - SM((at - e1) / (e0 - e1)); lo = hc @ LUM; hi = sk @ LUM; pl = gb(pano, 1.) @ LUM; pm = np.clip((lo + (hi - lo) * cfg.get('t', .42) - pl) / 14 + .5, 0, 1); pr = sample(F, a, s, P, T, TW); pm2 = np.clip((lo + (hi - lo) * cfg.get('t', .42) - gb(pr, 1.) @ LUM) / 14 + .5, 0, 1); pm2[:lim] = 1; pm = np.where(np.arange(TH)[:, None] < lim, 1., pm2)
-    # 肌の色より緑や青が強い暗い所（服）は、毛先の下にだけある。毛先より下は捨てる
+    # skin colorより緑や青が強い暗い所（服）は、毛先の下にだけある。毛先より下は捨てる
     ye = (C['eye']['L']['iris'][1] + C['eye']['R']['iris'][1]) / 2; Y = P[..., 1]; pm = pm * (cv2.dilate(cv2.morphologyEx((pm > .5).astype('uint8'), cv2.MORPH_OPEN, el(int(15 * u) | 1)), el(5)) > 0); gap = cfg.get('gap', 27); low = SM((Y - ye - 2) / (26 * u))   # 0 = 正面の絵、1 = 一周の絵
     side = SM((at - e1) / (e0 - e1)); wl = np.maximum(side, low); pl_ = np.where(at > gap, pm, 0); sd = lambda m: (cv2.distanceTransform((m > .5).astype('uint8'), cv2.DIST_L2, 5) - cv2.distanceTransform((m <= .5).astype('uint8'), cv2.DIST_L2, 5)); A = np.clip((sd(fm) * (1 - wl) + sd(pl_) * wl) / 1.6 + .5, 0, 1); A[np.broadcast_to(el_[:, None] > 30, A.shape)] = 1; A[Y > float(d['tip']) - 3] = 0; wf = 1 - wl
     b = (A > .5).astype('uint8'); n, l, st, _ = cv2.connectedComponentsWithStats(np.hstack([b, b])); ok = np.isin(l, np.flatnonzero(st[:, 4] > .5 * st[1:, 4].max())) & (l > 0); ok = ok[:, :TW] | ok[:, TW:]; A = A * cv2.dilate(ok.astype('uint8'), el(5)); 
@@ -75,5 +75,5 @@ def main(W):
     col = frontc * wf[..., None] + pano * (1 - wf[..., None]); inn = (A > .9) & (cv2.erode((A > .5).astype('uint8'), el(5)) > 0); fill = pushpull(col, inn, (2, 4, 8, 16, 32, 64)); darker = (col @ LUM < lo + .12 * (hi - lo)) & (A > .5) | gloss; col = np.where((inn | darker)[..., None], col, fill)
     rb = (col[..., 2] - col[..., 0]) - (hc[2] - hc[0]); k = (np.clip((rb - 10) / 14, 0, 1) * (1 - gb(gloss.astype('float32'), 1.5)))[..., None]; col = col * (1 - k) + np.minimum(col @ LUM, lo * 1.1)[..., None] * (hc / lo) * k   # 肌に接した茶色い線は、髪の線の色にする
     top = SM((el_ - 58) / 14.)[:, None, None]; w0 = gb(np.repeat(col[lim:lim + 1], 3, 0), 9.)[1:2]; col = col * (1 - top) + (w0 * .4 + w0.mean(1, keepdims=True) * .6) * top
-    np.savez_compressed(W + '/hair.npz', G=Gc, th=thc, C=col.clip(0, 255).astype('uint8'), A=A.clip(0, 1).astype('float32'), O=O, tip=float(d['tip']), pano=pr.astype('uint8')); f = lambda x: cv2.resize(np.asarray(x).clip(0, 255).astype('uint8'), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); g = np.dstack([A * 255] * 3); cv2.imwrite(W + '/hair.jpg', np.vstack([f(col * A[..., None] + 255 * (1 - A[..., None])), f(g), f(pr)]), [1, 90]); print('髪の絵', col.shape, '面', Gc.shape, '半径（前・左・後・右）', R[ncap + len(rows)//3, [180, 270, 0, 90]].round())
+    np.savez_compressed(W + '/hair.npz', G=Gc, th=thc, C=col.clip(0, 255).astype('uint8'), A=A.clip(0, 1).astype('float32'), O=O, tip=float(d['tip']), pano=pr.astype('uint8')); f = lambda x: cv2.resize(np.asarray(x).clip(0, 255).astype('uint8'), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); g = np.dstack([A * 255] * 3); cv2.imwrite(W + '/hair.jpg', np.vstack([f(col * A[..., None] + 255 * (1 - A[..., None])), f(g), f(pr)]), [1, 90]); print('hair texture', col.shape, 'triangles', Gc.shape, 'radii (front, left, back, right)', R[ncap + len(rows)//3, [180, 270, 0, 90]].round())
 if __name__ == '__main__': main(sys.argv[1])
