@@ -1,0 +1,18 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>__TITLE__</title>
+<style>:root{color-scheme:light}body{margin:0;overflow:hidden;background:__BG__;font:13px/1.4 "Hiragino Sans","Yu Gothic UI",sans-serif;color:#22303f}canvas{display:block;touch-action:none}#msg{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+#ui{position:fixed;left:10px;bottom:10px;width:330px;max-height:calc(100% - 20px);overflow:auto;display:grid;gap:6px;box-sizing:border-box;padding:8px;border-radius:10px;background:rgba(255,255,255,.72)}
+.r{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.r>b{font-weight:normal;color:#4a5a69;width:3.6em;font-size:12px}.r>.g{flex:1;display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+button{font:inherit;padding:4px 8px;border:1px solid #b4bec7;border-radius:7px;background:#f3f5f6;color:inherit;cursor:pointer}button.on{background:#2f435c;border-color:#2f435c;color:#fff}button:focus-visible,input:focus-visible{outline:2px solid #2f435c;outline-offset:1px}
+input[type=range]{flex:1;min-width:0;margin:0}#frame{min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums}#hint{position:fixed;right:10px;top:8px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.72);color:#4a5a69;pointer-events:none}
+@media(max-width:700px){#ui{left:8px;right:8px;bottom:8px;width:auto;gap:4px;font-size:12px}button{padding:4px 6px}#hint{display:none}}</style>
+<div id="msg">読み込み中…</div><div id="hint">ドラッグで回す・ホイールで寄る・右ドラッグで動かす</div>
+<div id="ui">
+<div class="r"><b>見る</b><div class="g"><span id="view" style="display:contents"></span><button id="spin">まわす</button><button id="cine">カメラワーク</button></div></div>
+<div class="r"><b>表情</b><div class="g" id="face"></div></div>
+<div class="r"><b>口</b><div class="g" id="mouth"></div></div>
+<div class="r"><b>姿勢</b><div class="g" id="pose"></div></div>
+<div class="r"><b>動き</b><div class="g" id="motion"></div></div>
+<div class="r" data-motion><b>再生</b><div class="g"><button id="pause">一時停止</button><button id="loop">くりかえし</button><span id="speed" style="display:contents"></span></div></div>
+<div class="r" data-motion><b>コマ</b><button id="prev">前</button><input type="range" id="seek" min="0" max="0" value="0" aria-label="コマ送り"><button id="next">次</button><span id="frame">－</span></div>
+<div class="r"><b>しぐさ</b><div class="g"><button id="talk">話す</button><button id="blink">まばたき</button><button id="follow">目で追う</button><button id="idle">ゆれる</button><button id="act">動きの顔</button></div></div>
+</div>

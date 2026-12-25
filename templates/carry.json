@@ -1,0 +1,24 @@
+{
+ "name": "carry",
+ "label": "コーヒーを運ぶ",
+ "width": 0.045,
+ "toe_out": 5,
+ "lean": 1,
+ "set": {
+  "tray": {"shape": "tray", "pos": [0, 1.0, 0.29]},
+  "mug": {"shape": "mug", "on": "tray", "pos": [0.0, 0.007, 0.0], "yaw": -30, "fill": 0.85}
+ },
+ "hands": {
+  "left": [{"grip": "tray.left"}],
+  "right": [{"grip": "tray.right"}]
+ },
+ "face": {"happy": 0.6},
+ "stride": 0.86,
+ "soft": 0.006,
+ "camera": {"mm": 35, "shots": [
+  {"t": [0, 3.2], "yaw": [150, 85, 32], "up": [3, 5, 8], "see": [2.3, 1.9, 1.75], "at": "chest", "mm": 28},
+  {"t": [3.2, 5.3], "yaw": [120, 50], "up": [3, 9], "see": [1.05, 0.9], "at": "feet", "mm": 35},
+  {"t": [5.3, 7.6], "yaw": [35, -35], "up": [34, 16], "see": [0.75, 0.62], "at": "hands", "mm": 45},
+  {"t": [7.6, 11.6], "yaw": [-165, -90, -8], "up": [38, 20, 5], "see": [2.8, 1.9, 0.95], "at": ["hips", "chest", "head"], "mm": 32}
+ ]}
+}

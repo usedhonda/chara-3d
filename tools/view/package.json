@@ -1,0 +1,11 @@
+{
+  "name": "chara-3d-view",
+  "private": true,
+  "description": "VRM を撮る道具と、回して見るページ",
+  "dependencies": {
+    "@pixiv/three-vrm": "^3.7.0",
+    "esbuild": "0.28.1",
+    "meshoptimizer": "1.3.0",
+    "three": "0.188.0"
+  }
+}

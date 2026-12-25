@@ -1,0 +1,53 @@
+# 一周動画から顔の立体を読む（1）: 奥のほおの輪郭（コマ×高さ）と、顔の中の点の奥行き。使い方: read_face.py 設定.json 出力.npz
+# 座標: u = 画面の横 - 回る中心。X = 正面の絵の横（本人の左が＋）、Z = 奥が＋（前が−）。a = 向き（＋で本人の左が手前）。 u = X cos a + Z sin a
+import sys,os,json,time; H=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,H+'/../lib')
+import cv2,numpy as np,turn,cam
+def skin(f,t): f=f.astype(int); return (f[...,2]-f[...,0]>t[0])&(f[...,2]>t[1])      # 赤と青の差、明るさ
+def face_mask(f,t,cy,s):  # 顔の肌のかたまり = 鼻の高さで、いちばん奥（s の側）にある、広い肌
+    k=skin(f,t).astype('uint8'); k=cv2.morphologyEx(k,cv2.MORPH_OPEN,np.ones((3,3),'uint8')); n,l,st,c=cv2.connectedComponentsWithStats(k); best=None
+    for i in range(1,n):
+        if st[i][4]<900: continue
+        x=np.flatnonzero((l[cy-12:cy+13]==i).any(0))
+        if len(x) and (best is None or s*x[0 if s<0 else -1]>best[0]): best=(s*x[0 if s<0 else -1],i)
+    return (l==best[1]) if best else np.zeros(k.shape,bool)
+def edge(row,x,step):  # 肌の端（肌と線の中間の明るさになる所）を、小数の画素で
+    g=row.astype(float); a=np.median([g[int(np.clip(x-step*k,0,len(g)-1))] for k in range(2,6)]); i=x; m=g[x]
+    for k in range(0,7):
+        j=x+step*k
+        if j<0 or j>=len(g): return None
+        if g[j]<m: m,i=g[j],j
+    if a-m<18: return None   # 線が無い
+    h=(a+m)/2; j=x-step*2
+    while 0<=j+step<len(g) and g[j+step]>h: j+=step
+    p,q=g[j],g[j+step]; return j+step*(p-h)/max(p-q,1e-6)
+def read(cfg):
+    F,fps=turn.read(cfg['video']); F=F[:-1]; N,Hh,W=F.shape[:3]; o=cam.video(F,{int(k):v for k,v in cfg.get('pins',{'0':0.}).items()}); a=(o['a']+180)%360-180; c=W/2; y0,y1=cfg['rows']; Y=np.arange(y0,y1); C=np.full((N,len(Y)),np.nan); K=np.zeros((N,Hh,W),bool); G=np.array([cv2.cvtColor(f,cv2.COLOR_BGR2GRAY) for f in F])
+    for i in range(N):
+        if not 8<abs(a[i])<110: continue
+        s=-1 if a[i]>0 else 1; m=face_mask(F[i],cfg['skin'],cfg['nose_y'],s); K[i]=m
+        for q,y in enumerate(Y):
+            x=np.flatnonzero(m[y])
+            if len(x)<4: continue
+            e=edge(G[i][y],int(x[0] if s<0 else x[-1]),s)
+            if e is not None: C[i,q]=e-c
+    return dict(F=F,a=a,o=o,Y=Y,C=C,c=c,G=G,K=K)
+def face_angle(d,cfg,lim=80):  # 顔の中の点だけで求めた、顔の本当の角度。顔の外（髪・耳・首）の点は使わない
+    a,c=d['a'],d['c']; N=len(a); box=cfg['front_box']; keep=[]; G=d['G']; M=np.zeros_like(d['K'])
+    for i in range(N):
+        if abs(a[i])>lim: continue
+        r=np.radians(a[i]); m=d['K'][i] if d['K'][i].any() else face_mask_front(d['F'][i],cfg)
+        h=cv2.morphologyEx(m.astype('uint8'),cv2.MORPH_CLOSE,np.ones((41,41),'uint8')); h=cv2.erode(h,np.ones((5,5),'uint8')); h[:cfg['eye_top']]=0; M[i]=h>0
+    tr=cam.tracks(G,M,every=4,reach=90,n=300,fb=.4); tr=[(s,p) for s,p in tr if abs(a[s])<=lim]; W=G.shape[2]; a0=a.copy(); a0=np.unwrap(np.radians(a0)); a0=np.degrees(a0-a0[0]); q,XZ,R=cam.solve(tr,N,W,{0:0.},a0,smooth=.02); return (q+180)%360-180,XZ,R,tr
+def face_mask_front(f,cfg):
+    k=skin(f,cfg['skin']).astype('uint8'); n,l,st,c=cv2.connectedComponentsWithStats(k); y,x=cfg['nose_y'],f.shape[1]//2; w=[(l[y-15:y+16,x-25:x+26]==i).sum() for i in range(1,n)]; return l==1+int(np.argmax(w))
+if __name__=='__main__':
+    cfg=json.load(open(sys.argv[1])); t=time.time(); d=read(cfg); o=d['o']; fa,fXZ,fR,ftr=face_angle(d,cfg); print('顔の点',len(ftr),'ずれ中央',round(float(np.median(fR)),2),'全体の角度→顔だけの角度',{v:round(float(fa[int(np.argmin(np.abs(d['a']-v)))]),1) for v in (15,30,45,60,75,-15,-30,-45,-60,-75)})
+    np.savez_compressed(sys.argv[2],a=d['a'],Y=d['Y'],C=d['C'],c=d['c'],XZ=o['XZ'],R=o['R'],s=np.array([s for s,_ in o['tr']]),n=np.array([len(p) for _,p in o['tr']]),P=np.concatenate([p for _,p in o['tr']]),fa=fa,fXZ=fXZ,fR=fR,fs=np.array([s for s,_ in ftr]),fn=np.array([len(p) for _,p in ftr]),fP=np.concatenate([p for _,p in ftr]))
+    k=np.isfinite(d['C']); print('コマ',len(d['a']),'輪郭が読めた割合',{f'{v}度':round(float(k[np.abs(d['a']-v)<4].mean()),2) for v in (20,30,45,60,75,90,-20,-30,-45,-60,-75,-90)},round(time.time()-t,1),'秒')
+    r=[]
+    for v in cfg.get('show',[15,30,45,60,75,90,-15,-30,-45,-60,-75,-90]):
+        i=int(np.argmin(np.abs(d['a']-v))); f=d['F'][i].copy(); f=cv2.resize(f,None,fx=2,fy=2,interpolation=cv2.INTER_CUBIC)
+        for q,y in enumerate(d['Y']):
+            if k[i,q]: cv2.circle(f,(int(round((d['C'][i,q]+d['c'])*2)),int(y*2)),1,(255,0,0),-1)
+        y0,y1=d['Y'][0]-60,d['Y'][-1]+30; vx=cfg['view'] if d['a'][i]>0 else [2*d['c']-cfg['view'][1],2*d['c']-cfg['view'][0]]; f=f[y0*2:y1*2,int(vx[0]*2):int(vx[1]*2)]; cv2.putText(f,f'{d["a"][i]:.0f} f{i}',(6,26),0,.8,(0,0,200),2); r.append(f)
+    n=len(r)//2; cv2.imwrite(sys.argv[2][:-4]+'.jpg',cv2.resize(np.vstack([np.hstack(r[:n]),np.hstack(r[n:])]),None,fx=.6,fy=.6,interpolation=cv2.INTER_AREA),[1,90])
