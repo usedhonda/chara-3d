@@ -5,11 +5,12 @@ from common import pushpull, gb, el
 from shape import ss, normals, seam
 from jacket import inside
 from scipy.interpolate import PchipInterpolator
-def tone(a, ref, cloth, u, cx):
+def tone(a, ref, cloth, u, cx, hem=9999):
     """紺の布の色を、横の絵の布にそろえる。正面の絵だけに逆光の暖かいふちや違う色みがあると、立体に貼った時に茶色い染みと継ぎ目になる。明暗と線は残し、色みは明るさごとの横の絵の値、明るすぎるふちは横の絵の明るさまで"""
     lab = lambda I: cv2.cvtColor((I / 255).astype('float32'), cv2.COLOR_BGR2LAB); L = cv2.cvtColor((np.array(cloth, 'float32') / 255)[None, None], cv2.COLOR_BGR2LAB)[0, 0]
     r = lab(ref); k = np.abs(r - L).max(2) < 18; b = np.clip(r[k][:, 0], 0, 99).astype(int); lo, hi = np.percentile(r[k][:, 0], [2, 98]).astype(int); t = np.arange(lo, hi + 1); ab = np.array([np.median(r[k][np.abs(b - v) < 2][:, 1:], 0) for v in t])
-    A = lab(a); bg = np.median(a[4:40, 4:40].reshape(-1, 3), 0); out = np.abs(a - bg).max(2) < 14; navy = np.abs(A - L).max(2) < 20; arm = (np.abs(np.arange(a.shape[1]) / u - cx) > 90)[None]; light = a.min(2) > np.where(arm, 205, 178); m = (navy | out).astype('uint8'); m = np.where(arm, cv2.morphologyEx(m, cv2.MORPH_CLOSE, el(int(16 * u) | 1)), cv2.morphologyEx(m, cv2.MORPH_CLOSE, el(int(9 * u) | 1))) > 0; m &= ~out & ~light & (navy | (A[..., 0] > L[0] - 2));   # ボタンと線の暗い色は残す
+    A = lab(a); bg = np.median(a[4:40, 4:40].reshape(-1, 3), 0); out = np.abs(a - bg).max(2) < 14; navy = np.abs(A - L).max(2) < 20; arm = (np.abs(np.arange(a.shape[1]) / u - cx) > 90)[None]; light = a.min(2) > np.where(arm, 205, 178); m = (navy | out).astype('uint8'); m = np.where(arm, cv2.morphologyEx(m, cv2.MORPH_CLOSE, el(int(16 * u) | 1)), cv2.morphologyEx(m, cv2.MORPH_CLOSE, el(int(9 * u) | 1))) > 0; m &= ~out & ~light & (navy | (A[..., 0] > L[0] - 2)); m[int(hem * u):] &= (A[int(hem * u):, :, 2] < L[2] * .5);   # すそより下は靴。つやを布とまちがえて紺に塗らない
+      # ボタンと線の暗い色は残す
     m = cv2.morphologyEx(m.astype('uint8'), cv2.MORPH_OPEN, el(3)); n_ = cv2.dilate(cv2.erode(navy.astype('uint8'), el(int(2 * u) | 1)), el(int(26 * u) | 1)); w = gb((m & n_).astype('float32'), .5 * u)[..., None]
     l = A[..., 0]; l = np.where(l > hi - 6, hi - 6 + 6 * np.tanh((l - hi + 6) / 14), l); c = np.stack([l] + [np.interp(l, t, ab[:, i]) for i in (0, 1)], 2).astype('float32'); return a * (1 - w) + cv2.cvtColor(c, cv2.COLOR_LAB2BGR).clip(0, 1) * 255 * w
 class Views:
@@ -18,7 +19,7 @@ class Views:
         if 'bust' in I:   # 胸から上は、選ばれた大きい絵の細かい画素を使う
             H = q['head']; w = q.get('bust_warp', {}); u = 4; h, wd = 420, F.shape[1]; Y, X = np.meshgrid(np.arange(h * u) / u, np.arange(wd * u) / u, indexing='ij'); X = X.astype('float32') - q['cx']; Y = Y.astype('float32'); y0, y1, a = w.get('y', [0, 1, 0]); x0, x1, b = w.get('x', [0, 1, 0]); y2, y3, a2 = w.get('y2', [0, 1, 0]); yb = Y - a * ss((Y - y0) / (y1 - y0)) - a2 * ss((Y - y2) / max(y3 - y2, 1)); wx = ss((Y - x0) / (x1 - x0)); xb = (X - w.get('dx', 0.) * wx) / (1 + b * wx); B = cv2.remap(rd(I['bust']), ((xb - H['x']) / H['K'] + 720).astype('float32'), ((yb - H['y']) / H['K']).astype('float32'), cv2.INTER_AREA if False else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); c, d = w.get('use_y', [370, 384]); e, f = w.get('use_x', [90, 104]); k = ((1 - ss((Y - c) / (d - c))) * (1 - ss((np.abs(X) - e) / (f - e))))[..., None]; big4 = cv2.resize(F, None, fx=u, fy=u, interpolation=cv2.INTER_LANCZOS4).clip(0, 255); big4[:h * u] = big4[:h * u] * (1 - k) + B * k; s.im['front'] = big4; s.upf = u
         else: s.upf = s.up
-        if q.get('outfit') == 'jacket': s.im = {n: a if n == 'side' else tone(a, s.im['side'], q['colors']['green'], *((s.upf, q['cx']) if n == 'front' else (s.up, q['back_cx']))) for n, a in s.im.items()}
+        if q.get('outfit') == 'jacket': s.im = {n: a if n == 'side' else tone(a, s.im['side'], q['colors']['green'], *((s.upf, q['cx']) if n == 'front' else (s.up, q['back_cx'])), q['leg']['rows'][-1][0] - 4) for n, a in s.im.items()}
         if 'back_cloth' in q:   # 後ろの絵の肩の近くが、一周動画より明るく描かれていることがある。動画の布の色より明るい所だけ、動画の色まで落とす
             a = s.im['back']; r = np.array(q['back_cloth'], 'float32'); g = np.array(q['colors']['green'], 'float32'); k = ((a[..., 0] - a[..., 2] > 14) & (a.max(-1) < 175)).astype('float32'); lo = gb(a * k[..., None], 14 * s.up) / np.maximum(gb(k, 14 * s.up), .02)[..., None]; e = gb(cv2.morphologyEx(k.astype('uint8'), cv2.MORPH_CLOSE, el(9)).astype('float32'), 1.)[..., None]; s.im['back'] = a * (1 - e) + (a * np.minimum(r / np.maximum(lo, 1), 1.)).clip(0, 255) * e
         s.mask = {}
@@ -45,6 +46,7 @@ def bake(g, v, q, sc, zone=None):
         else: ok_side = np.ones((h, w), bool)
         I, m = v.get(n, x, y, z); f = np.clip(face[n], 0, 1); a = m > .9; free = n != 'side' and k in ('torso', 'collar', 'jcollar', 'bow', 'waistband', 'leg', 'skirt') or k in ('shoe', 'sole')
         ok = near(I, [c[o] for o in own], 34 * tl) if not free else a; ok = (cv2.morphologyEx(ok.astype('uint8'), cv2.MORPH_CLOSE, el(int(9 * sc) | 1)) > 0) & a if jk and k in ('sleeve', 'leg') else ok; ok = cv2.erode(ok.astype('uint8'), el(int((4 if k == 'sleeve' else 2.2) * sc) | 1)) > 0 if not free else ok
+        if jk and k == 'sleeve': L_ = np.r_[0, np.linalg.norm(np.diff(P.mean(1), axis=0), axis=1).cumsum()]; e_ = int(np.argmax(P.mean(1)[:, 1])); ok &= (np.interp((np.arange(h) + .5) / h * (len(P) - 1), np.arange(len(P)), L_) < L_[e_] - 13)[:, None]   # そで口のふちの線は立体が持っている。絵からも写すと、ずれて布の汚れに見える
         if k in ('sleeve', 'cuff'): ok &= cv2.erode(a.astype('uint8'), el(int(4 * sc) | 1)) > 0
         if jk and k in ('torso', 'jcollar'): ok &= (v.inside(n, x, y) > (4.5 if k == 'jcollar' else 7 + 5 * (y < T0 + 70) * (np.abs(x) > 90))) if n != 'side' else ok
         if jk and k == 'torso':
@@ -66,7 +68,7 @@ def bake(g, v, q, sc, zone=None):
         if k == 'leg' and jk and n != 'side': ok &= (v.inside(n, x, y) > 9) & (f > .4)
         if k == 'leg' and n == 'back': ok &= near(I, [c['dark']], 34 * tl) & (y > q['waistband']['rows'][-1][0] + 16)
         if k == 'leg' and jk and n == 'side': ok &= ~(arm(20) & (y < q['joints']['HandTip'][1] + 24))
-        if k in ('ankle', 'sole') and jk: ok = cv2.erode((near(I, [c['shoe']], 90) & a & (I[..., 0] - I[..., 2] < 16)).astype('uint8'), el(3)) > 0
+        if k in ('ankle', 'sole') and jk: ok = cv2.erode(((near(I, [c['shoe']], 90) if k == 'ankle' else True) & a & (I[..., 0] - I[..., 2] < 16)).astype('uint8'), el(3)) > 0
         if k == 'leg' and n == 'side': ok &= y > q['skirt']['rows'][-1][0] + 24
         if k == 'skirt' and n == 'front' and 'bow' in q: b = np.zeros((900, 900), 'uint8'); cv2.fillPoly(b, [np.rint(np.array(q['bow']['front']) - [q['cx'] - 450, 300]).astype(int)], 1); b = cv2.dilate(b, el(9)); ok &= cv2.remap(b, (x + 450).astype('float32'), (y - 300).astype('float32'), cv2.INTER_NEAREST) == 0
         if k == 'skirt' and n == 'front': b = cv2.morphologyEx(near(I, [c['green']], 34).astype('uint8'), cv2.MORPH_CLOSE, el(int(12 * sc) | 1)); ok &= cv2.erode(b, el(int(5 * sc) | 1)) > 0   # 布の外の地の色と、外の線は写さない
@@ -78,9 +80,11 @@ def bake(g, v, q, sc, zone=None):
         if k == 'collar' and jk: ok &= I[..., 2] - I[..., 0] < c['shirt'][2] - c['shirt'][0] + 10
         if k == 'collar': ok &= cv2.erode(near(I, [c['shirt']], 34).astype('uint8'), el(int(1.6 * sc) | 1)) > 0
         if k == 'torso' and n == 'front' and zone is not None: ok &= ~((cv2.remap(zone, ((x + q['cx']) * 4).astype('float32'), (y * 4).astype('float32'), cv2.INTER_NEAREST) > 0) & ~near(I, [c['skin']], 40))
-        if k == 'shoe' and n == 'back': ok &= near(I, [c['shoe']], 90) & (I[..., 0] - I[..., 2] < 16)
+        if k == 'shoe' and jk: ok &= cv2.dilate(((I[..., 0] - I[..., 2] > 16) & (y < q['leg']['rows'][-1][0] + 40)).astype('uint8'), el(int(3 * sc) | 1)) == 0   # ズボンのすそは写さない
+        if k == 'shoe' and jk and n == 'front': ok &= (z < -90) | (cv2.dilate((I.max(-1) > 185).astype('uint8'), el(int(3 * sc) | 1)) == 0)
+        if k == 'shoe' and n == 'back': ok &= (N[..., 2] > .5) if jk else near(I, [c['shoe']], 90) & (I[..., 0] - I[..., 2] < 16)
         elif k == 'shoe': ok &= (N[..., 2] < .55) & ((n != 'front') | (z < 0)) & ((n != 'side') | (f > .4))
-        wt = np.where(ok & ok_side & (f > .18), f ** 4 + (.02 if k == 'skirt' else 1e-4), 0) * (1 - ss((np.maximum(face['front'], face['back']) - .3) / .2) if k == 'torso' and n == 'side' else 1); C += I * wt[..., None]; W += wt
+        wt = np.where(ok & ok_side & (f > (.07 if jk and k == 'shoe' and n == 'front' else .18)), f ** 4 + (.02 if k == 'skirt' else 1e-4), 0) * (1 - ss((np.maximum(face['front'], face['back']) - .3) / .2) if k == 'torso' and n == 'side' else 1 - ss((-N[..., 2] - .18) / .25) if jk and k == 'shoe' and n == 'side' else 1); C += I * wt[..., None]; W += wt
     good = W > 1e-4; col = np.where(good[..., None], C / np.maximum(W, 1e-9)[..., None], 0)
     if good.mean() > .02: a = np.minimum(gb(cv2.erode(good.astype('uint8'), np.ones((3, 3), 'uint8')).astype('float32'), 1.), 1)[..., None] * good[..., None]; pad = (lambda A: np.concatenate([A[:, -w // 3:], A, A[:, :w // 3]], 1)) if g.wrap else (lambda A: A); f = pushpull(pad(col).astype('float32'), pad(cv2.erode((good & near(col, [c[o] for o in (own[:1] if k == 'torso' else own)], (40 if k == 'torso' else 60) * (1 if tl == 1 else 1.4))).astype('uint8'), np.ones((5, 5), 'uint8'))), (3, 8, 20, 48, 110)); f = f[:, w // 3:w // 3 + w] if g.wrap else f; o = col * a + f * (1 - a)
     else: o = np.broadcast_to(base, (h, w, 3)).copy()
@@ -100,7 +104,10 @@ def bake(g, v, q, sc, zone=None):
     if k == 'waistband': d = np.minimum(np.linspace(0, 1, h), 1 - np.linspace(0, 1, h))[:, None, None]; o = o * (.93 + .07 * ss(d / .22))
     o = o + rng.normal(0, 1.1, (h, w, 1)) + (cv2.GaussianBlur(rng.normal(0, 1, (h, w)), (0, 0), 1.2) * 5)[..., None] * (1. if k == 'waistband' or k == 'ankle' and not jk else (1 - gb((good).astype('float32'), 2.))[..., None] if k in ('skirt', 'leg', 'collar') else 0.); al = None
     if k == 'cuff': o = o * 1.
+    if jk and k in ('torso', 'sleeve', 'leg') and 'line_w' in q: L_ = np.r_[0, np.linalg.norm(np.diff(P.mean(1), axis=0), axis=1).cumsum()]; a = (np.clip((1.9 - np.abs(L_[int(np.argmax(P.mean(1)[:, 1]))] - np.interp((np.arange(h) + .5) / h * (len(P) - 1), np.arange(len(P)), L_))) * sc + .5, 0, 1) * .85)[:, None, None]; o = o * (1 - a) + np.array(c['line_dark'], float) * a   # すその太い線
     if k in ('palm', 'finger', 'forearm'): o = skinpaint(g, o, X, N, base, y, c)
+    if k == 'forearm' and q.get('cuff_tilt'):   # シャツのそで口が、手首に落とす影
+        e = np.array(q['cuff'][-2], float); d = np.array(q['cuff'][3][:2], float) - q['cuff'][0][:2]; d /= np.linalg.norm(d); t = (np.abs(x) - e[0]) * d[0] + (y - e[1]) * d[1] - q['cuff_tilt'] / 2 * np.clip((z - e[2]) / e[4], -1, 1); f = np.clip((6.5 - t) * sc * .6 + .5, 0, 1)[..., None]; o = o * (1 - f * (1 - np.array([.80, .875, .985])))
     if k in ('bow', 'bow_back'):
         p = np.array(q['bow']['front'], float) - [q['cx'], 0]; m = np.zeros((h * 2, w * 2), 'uint8'); lo = P.reshape(-1, 3).min(0)[:2]; sz = P.reshape(-1, 3).max(0)[:2] - lo; cv2.fillPoly(m, [np.rint((p - lo) / sz * [w * 2, h * 2] * 16).astype(int)], 255, cv2.LINE_AA, 4); al = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA)
         if k == 'bow_back': o = o * .72
@@ -172,6 +179,7 @@ def grain(o, col, good, base, f, tex=None):
 def skinpaint(g, o, X, N, base, y, c):
     """手: skin colorに、手のひら側のうすい赤み、つめ、指のまた"""
     h, w = o.shape[:2]; L = lambda *v: np.array(v, float); s_ = .5 * ss((np.abs(N[..., 1]) * .4 + np.clip(-N[..., 0] * g.sg, 0, 1) * .8 - .3) / .5)[..., None]; warm = base * L(.90, .93, .985); p = base * (1 - s_) + warm * s_ + np.random.default_rng(2).normal(0, 1.1, (h, w, 1))
+    if 'palm' in c: t = ss((-N[..., 0] * g.sg - .3) / .16) * (ss((upgrid(np.repeat(np.linspace(0, 1, len(g.P))[:, None], g.P.shape[1], 1)[..., None], h, w, True).reshape(h, w) / g.fa - .98) / .4) if g.kind == 'forearm' else 1.); p = p * (1 - .85 * t[..., None] * (1 - L(*c['palm'])))   # 手のひら側の影
     if g.kind == 'forearm': u = np.linspace(0, 1, h)[:, None, None] / g.fa; top = 1 - ss((u - .10) / .10); k = .35 * (1 - ss((u - .85) / .2)); return (o * k + p * (1 - k)) * (1 - top * .12)
     if g.kind == 'finger':
         S = upgrid(np.repeat(g.S[:, None], g.P.shape[1], 1)[..., None], h, w, True).reshape(h, w); r = ss((S - 1.7) / 1.3)[..., None] * .5; p = p * (1 - r) + base * L(.86, .895, .985) * r; j = g.joints; ln = np.linalg.norm(j[3] - j[2]); an = np.radians(np.arange(w) / w * 360 - 180); rad = np.linalg.norm(g.P[-9] - g.P[-9].mean(0), axis=1).mean(); v = (S - 3) * ln; v = np.where(S > 3, (S - 3) * 20, v); fr = N[..., 0] * g.sg; xx = np.where(fr > -.2, X[..., 2] - (g.P.mean(1)[-9][2]), 99); hw, hh = rad * .62, ln * .27; q = np.hypot(np.maximum(np.abs(xx) - hw * .45, 0) / (hw * .55), np.maximum(np.abs(v + ln * .16) - hh * .45, 0) / (hh * .55)); d = (q - 1) * hw * .55; m = np.clip(.5 - d / .5, 0, 1)[..., None] * .6; p = p * (1 - m) + L(226, 232, 252) * m; m = (np.clip((.5 - np.abs(d)) / .8 + .5, 0, 1) * .5)[..., None]; p = p * (1 - m) + L(110, 135, 200) * m

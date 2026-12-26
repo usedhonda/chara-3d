@@ -10,6 +10,7 @@ Wrong pictures, misleading checks, and lost changes.
 | A command fails with “file not found” | A previous command changed the working directory. | Include the full paths or explicitly set the working directory for each command. |
 | Everything passes and the user says "that is not her" | The checks measure holes and offsets, not likeness. | Start [Make it look like the character](likeness.md) at rung 0. |
 | The picture has not changed after a fix | The build failed and the old picture is still there, or an older file was opened. | Check the exit code and the time of every output before opening it. Join commands with `&&`, not `;`. |
+| A defect stays, or a new gap appears, although the build succeeds and the picture is new | An edit dropped a whole part without an error. In one build a comment was added in the middle of a line that held several commands, so the rest of the line never ran. | Compare the parts and their triangle counts before and after the edit: `$PY -c "import pickle,sys;[print(p['name'],len(p['T'])) for p in pickle.load(open(sys.argv[1],'rb'))['parts']]" "$W/head/head.pkl"`. Explain every missing name before you tune anything. |
 | A check that used to pass now fails | Unknown until tested. | Run it on the previous version before naming a cause. |
 | A local fix disappears after the tools were updated | The working copy was replaced as a whole. | Keep the original copy, merge file by file, and take only versions marked as ready. |
 | The same spot is corrected twice and overshoots | A newer tool now fixes what a local patch also fixes. | Compare the video, the tool alone, and both. Remove the patch if the tool alone is enough. |
@@ -22,3 +23,4 @@ Wrong pictures, misleading checks, and lost changes.
 | Captures fail or overwrite each other | Too many ran at once, or two names differ only in upper and lower case. | Run two or three at a time. Keep names different without relying on case. |
 | The next measurement is slow or hangs | A browser from an interrupted run is still open. | Close it on interruption, and look for leftovers before timing anything. |
 | A tool update breaks another character | It was tested on one character. | Build a second character before keeping a change to a tool. |
+| The disk is almost full after a series of builds | Every trial left its `.pkl` files behind. | Check the free space before building. See "Files and tools" in [Coordinate and judge](coordinator.md#files-and-tools) before you delete anything. |

@@ -71,6 +71,8 @@ $PY $S/tools/body/build.py $W/body/body.json $W/head/head.pkl $W/body/chara.vrm 
 
 The second command also creates `config.json` in the same directory, containing dimensions and a standing pose for the capture tools.
 
+If the whole arm hangs a little too far forward or back in the side view while the front view is right, correct the standing pose, not the model. In `stand` in `config.json`, change the **second** number (y) of both `UpperArm` entries by 2–3°. To move the arms forward, lower the left value and raise the right one by the same amount; do the opposite to move them back. The first number (x) twists the arm and hardly moves it, and the third (z) opens it sideways. Compare the side and front views with the drawing again. The build command writes a new `config.json`, so repeat the change after every rebuild. For more than about 5°, recheck the shoulder and arm landmarks first.
+
 ## D. Validate the model
 
 All five checks must pass. Afterwards the coordinator runs all rungs of [Make it look like the character](../help/likeness.md). Start with check 0, then the full-body turn. If the outline is broken, fix it before looking at anything else.

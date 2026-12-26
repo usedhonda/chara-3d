@@ -48,7 +48,11 @@ $PY $S/tools/head/look.py $W/head $W/head/eyes.jpg eyes            # both eyes, 
 $PY $S/tools/head/look.py $W/head $W/head/nose.jpg nose            # nose, 20 directions
 $PY $S/tools/view/overlay.py $W $W/body/chara.vrm $W/body/config.json $W/body/overlay.jpg 0,30,45,60,90,135,180,225,270,300,315,330
 $PY $S/tools/view/bodyturn.py $W/in/body.mp4 $W/body-turn/angles.npz $W/body/chara.vrm $W/body/config.json $W/body/bodyturn.jpg
+for k in head body skin; do $PY $S/tools/view/close.py $W $W/body/chara.vrm $W/body/config.json $W/body/close-$k.jpg $k; done   # enlarged: head at 8 angles; cuffs, hands, shoes; blush
+$PY $S/tools/view/close.py $W $W/body/chara.vrm $W/body/config.json $W/body/close-face.jpg face=joy face=laugh:.5:30 face=blinkRight   # expressions: name[:strength[:angle]]
 ```
+
+`close.py` also takes any rectangle: `45:90,30,630,560` is that part of the video frame at 45°, and `front:660,680,740,870` is that part of `front.png`. Use it whenever you are about to write "looks the same".
 
 Rules for looking:
 
@@ -75,7 +79,8 @@ Start at rung 0. Write each "no" with its angle, then fix the lowest-numbered ru
 | **6. Eyes when turned** | At 45°–90°, does she look in the same direction as in the video, with the far eye visible as long as in the video? | Read the depth of eye rims, brows, and irises from the video (`depth.jpg`). Turn off camera-following eyes while you check. | Assume a depth from the front drawing. | [Head: eyes](symptoms-head.md) |
 | **7. Collar and shoulders** | Do collar edges, notch, shoulder point, and sleeve seam follow the drawing in front and the video from the side and back? | Lines from the drawing for the front, frames at 90° and 180° for the depth. Lower the cloth underneath. | Push the collar outward to clear the cloth. It leaves its line. | [Body](symptoms-body.md), [Jacket](../character/05b-jacket.md) |
 | **8. Rest of the body** | Do waist, hips, thigh depth, hem, and shoes follow the video? Do hidden sides show real cloth? | Fill hidden sides from the turntable frames first. Repaint only what no frame shows. | Judge the body from the front view alone. | [Body](symptoms-body.md) |
-| **9. Lines and light** | Same line color, darkness, and width? Same light edge on the hair? Same cloth color from all sides? | Compare enlarged crops side by side. Light that depends on the view cannot be painted into a texture; use the hair rim. Match cloth colors between references. | Start here because it is easy. | [Head: hair surface](symptoms-head.md) |
+| **8b. Small parts** | On `close-body.jpg`, do wrists, cuffs, hems, and shoes match the drawing at five times the size? | Correct the landmark, then the shape. Paint last. | Pass them from the full-body picture. Ours hid a lump at the wrist and a square cuff through thirty versions. | [Jacket](../character/05b-jacket.md) |
+| **9. Lines and light** | Same line color, darkness, and width? Same shadow of the hair on the skin? Same size and softness of the blush? Same light edge on the hair? Same cloth color from all sides? | Compare enlarged crops side by side. Light that depends on the view cannot be painted into a texture; use the hair rim. Match cloth colors between references. | Start here because it is easy. | [Head: hair surface](symptoms-head.md) |
 | **10. Expressions** | Do half, full, and mixed expressions look like the chosen drawings, from the front and at 30° and 45°? | Have each expression drawn and chosen first, then trace it (`express.py`, stage 4, step 7). | Build a wink from half a blink, or a smile from the mouth alone. | [Head: expressions](symptoms-head.md) |
 
 **How large a difference is a "no".** Judge at the size the user will see, with the head about 450 pixels high. For rungs 2, 3, and 7, an outline or line that is off by more than about 5 pixels over a stretch, or that has any step, corner, or gap, is a "no". An even shift of the ear by a few pixels is not. These limits tell you where to look; the user still decides.
@@ -98,6 +103,7 @@ Reproduce the exact view the user was looking at before you explain anything.
 | "The face is flat" | Rung 5. The front is a photograph of the drawing, so the front view proves nothing. |
 | "The outline is jagged", "the jaw is wrong" | Rung 3, both edges, enlarged. If you already fixed one edge, it is the other one. |
 | "The face is somehow different" | Rung 0. Was the approved face redrawn? Then line darkness, line color, and brows that a cleanup step removed. |
+| "The face looks pasted on", "pale" | Rung 9: the hair casts no shadow on the forehead and temples (`hair_shade`), the blush ends too early (`skin_match`). |
 | "Like a helmet" | Rungs 2 and 4: one shell instead of locks, buried ears, no light edge. |
 | "The eyes are odd when she turns" | Rung 6, and whether the viewer makes the eyes follow the camera. |
 | "She looks weak", "cheap", "simple" | Rung 0. The drawing lacks detail. More 3D work will not help. |

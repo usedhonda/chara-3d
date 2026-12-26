@@ -118,7 +118,7 @@ class Act:
             Qc = Q['upperChest']; Q[sd + 'Shoulder'] = Qc; A = P[sd + 'UpperArm']; dn = np.tile([g * .30, -.94, .16], (n, 1)); l = [np.linalg.norm(sk.off(sd + a, sd + b)) for a, b in (('UpperArm', 'LowerArm'), ('LowerArm', 'Hand'))]; H = q.get('hands', {}).get(sd, [])
             rest = dict(W=A + unit(dn) * (sum(l) * .985), Q=handrot(sd, np.tile([g * .16, -.97, .22], (n, 1)), np.tile([-g * .95, -.1, -.1], (n, 1))), V=G.REST, open=G.REST, way=np.tile(G.REST, (15, 1)), back=np.zeros(3)); now, free = rest, 0.; M = dict(W=rest['W'].copy(), Q=rest['Q'], V=np.tile(G.REST, (n, 1))); held = []
             for i, e in enumerate(H):
-                t0, t1, lv = e['from'], e['to'], e.get('leave', .7); nx = H[i + 1] if i + 1 < len(H) else None; cap = sum(l) * .996; ta = max(t0 - e.get('reach', .9), free); o = s.grip(sd, e, Qc, P)
+                t0, t1 = e['from'], e['to']; lv = min(e.get('leave', .7), max(t[-1] - t1 - .12, .1)); nx = H[i + 1] if i + 1 < len(H) else None; cap = sum(l) * .996; ta = max(t0 - e.get('reach', .9), free); o = s.grip(sd, e, Qc, P)
                 if t0 <= .05:   # 始めから持っている
                     M['W'], M['Q'], M['V'] = o['W'].copy(), o['Q'], np.broadcast_to(o['V'], (n, np.shape(o['V'])[-1])).copy(); held.append(dict(o, t=(t0, t1), name=e.get('grip') or ('resting on the table' if o['kind'] == 'table' else 'in midair'))); now, free = o, t1 + .12
                     if nx is None and t1 < t[-1] - .3 or nx is not None and nx['from'] - nx.get('reach', .9) > t1 + lv + .1: s.travel(sd, M, o, rest, free, free + lv, A, sum(l) * .996, Qc, P); now, free = rest, free + lv

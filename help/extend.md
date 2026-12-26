@@ -21,11 +21,25 @@ Components use row-by-column grids. Rows track height, and column 0 is directly 
 
 ## Characters that need this guide first
 
-- **Short or upswept hair with free ears.** Try the standard tools first with the settings in stage 4, "Older, broader, or short-haired characters"; the hair itself may already fit. What is still missing is the ears: `ear.py` cuts an ear out only where hair surrounds it on all sides. Build both ears completely and attach them to the head bone. The hairline is visible all around, so check it at every 30°.
+- **Upswept or tied hair.** Short hair with free ears has its own guide now: [Short hair and visible ears](../character/04c-short-hair.md). For upswept or tied hair, use that guide for the ears and the hairline, and add the raised or tied part as a separate piece on the head bone. The hairline is visible all around, so check it at every 30°. If most of the hair hangs loose and only small knots or headphones are added, see the worked example below.
 - **A long open coat.** Treat it as three parts: body, two front panels that hang free, and a back panel with its slits. The lining needs its own color and its own surface. Take the slits and the hem from the turntable. Keep the legs complete underneath.
 - **Scarf, tassels, necklaces.** Build them last, as separate parts on the chest bone, and paint each from the view that faces it.
 
-These are plans from studying three such characters, not finished tools. Record what works in your own copy.
+These are plans from studying three such characters, not finished tools. The example below is one finished build. Record what works in your own copy.
+
+### One worked example: two hair knots, loose spikes, and large headphones
+
+One adult character with a chin-length bob was built this way. The head tools take the knots and headphones for part of the hair, so she was built from **two pictures and two turntables**. The parts were made by hand with scripts for this character; there is no standard tool yet.
+
+1. **Keep the chosen picture and its turntable.** They decide how the finished head must look.
+2. **Make a plain version for measuring only.** Have an image model remove the knots, flying strands, headphones, and jacket, and draw one simple bob with the same parting, bangs, and length. Ask for the same face, size, and position. Compare the face with the chosen picture at full size and paste the chosen face back if it moved. Make a second turntable from the plain picture. This is one more upload and one more video: ask the user first.
+3. **Build the head from the plain pair with stages 3 and 4.** Pass the outline check against the plain turntable before adding anything.
+4. **Read the extra parts from the chosen turntable.** Solve the angle of each frame, match the size to the front picture, then fit simple shapes to the tracked points or to positions read from the frames: a turned profile for each ear cup, a band across the head, a rounded solid for each knot, and a thin tube along a curve for each spike. Put them on the head bone.
+5. **Press the hair in under the headphones.** The plain bob is too wide there. Ours needed about 90% of the width at the sides and 85–90% of the depth at the back, blending to the full size at the front and near the tips. Read your own values from the chosen turntable.
+6. **Take the hair colors from the chosen turntable**, because the plain version has none of the colored tips.
+7. **Compare all 36 directions with the chosen turntable**, in frames wide enough for the longest spike. Then enlarge the places where knots, band, and cups meet the hair.
+
+Result: the knots, spikes, and headphones stayed connected in all 36 directions, and a separate reviewer passed the head. Limits: one character, ears hidden by the headphones, and hair tied only in two small knots. A ponytail, a fully upswept hairline, and free ears under tied hair are untested. The parts also raise the number of separate meshes.
 
 ## What worked in earlier builds
 

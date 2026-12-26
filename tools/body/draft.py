@@ -97,6 +97,7 @@ def main(f, out):
     if M.get('outfit') == 'jacket':
         import jacket; q, say = jacket.draft(M, base, D, out, sys.modules[__name__]); [print(v) for v in say]
         if q is None: return False
+        if M.get('fore_twist'): q['fore_twist'] = M['fore_twist']
         dump(q, out); print('Wrote', out); bad = 'NaN' in json.dumps(q); bad and print('FAIL: some values cannot be read from the image'); return not bad and not any(v.startswith('FAIL') for v in say)
     M = json.load(open(f)); base = os.path.dirname(os.path.abspath(f)); D = os.path.join(base, M.get('dir', '.')); p = lambda v: np.array(v, float) - [CX, 0]; I0 = cv2.imread(D + '/front.png'); samp = lambda v: np.median(I0[int(v[1]) - 4:int(v[1]) + 5, int(v[0]) - 4:int(v[0]) + 5].reshape(-1, 3), 0); C = {k: samp(v) for k, v in M['colors'].items()}; S = Pic(D, C); say = []; mid_y = M.get('apron_hem_mid_y', M['apron_hem_y']); hc_ = S.mid(M['apron_hem_y'] - 14) or 1.; hemline = lambda x: M['apron_hem_y'] + (mid_y - M['apron_hem_y']) * (1 - np.clip(np.abs(x) / hc_, 0, 1) ** 2)
     if 'apron_open' in M: S.split(M, hemline)
@@ -175,6 +176,7 @@ def main(f, out):
     if bow is not None: b0, b1 = bow[:, 1].min(), bow[:, 1].max(); q['bow'] = dict(front=bow.tolist(), off=[[round(b0 + t * (b1 - b0), 1), o] for t, o in T['bow_off']])
     q |= dict(leg=dict(n=2.25, back_bend=20, rows=[R1(v) for v in leg]), sleeve=[R1(v) for v in sl], cuff=[R1(v) for v in cuff], forearm=[R1(v) for v in fa], palm=[R1(v) for v in palm], fingers=fing, ankle=[R1(v) for v in X['ankle']], shoe=X['shoe'], colors=dict(shirt=c['shirt'], green=c['apron'], dark=c['pants'], shoe=c['shoe'], skin=c['skin'], line=[48, 58, 78], line_dark=[28, 30, 34]), bib=dict(top=round(float(bib), 1), use_x=round(bc - 16, 1), strap_x=round(bc - 14, 1), edge=[R1(v) for v in be]), hair=dict(side=1.5, front=4., side_gravity=1.1))
     if far: q['far_foot'] = far; say.append('The far foot is visible in the side view. Excluding it from silhouette checks.')
+    if M.get('fore_twist'): q['fore_twist'] = M['fore_twist']
     dump(q, out); bad = [f'{k}  contains values that cannot be read from the image' for k in ('torso', 'skirt', 'leg', 'shoe', 'sleeve', 'forearm') if 'NaN' in json.dumps(q[k])]; [print(v) for v in say + ['FAIL: ' + b for b in bad]]; print('Wrote', out); return not bad and v >= .7
 def dump(q, f): s = json.dumps(q, ensure_ascii=False); s = '{\n' + ',\n'.join(f' {json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}' for k, v in q.items()) + '\n}\n'; open(f, 'w').write(s)
 if __name__ == '__main__': sys.exit(0 if main(*sys.argv[1:3]) else 1)

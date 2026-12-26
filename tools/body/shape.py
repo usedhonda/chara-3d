@@ -25,6 +25,8 @@ def torso(q):
         for p, v in zip(P, r): k = 1 - ss((v[0] - u0) / (u1 - u0)); zs = (v[2] + v[3]) / 2; a = np.clip(np.abs(p[:, 0]) / v[1], 0, 1); m = p[:, 2] < zs; e = p0 + (q['n'] - p0) * (1 - k); p[m, 2] = zs + (v[2] - zs) * ((1 - a ** e) ** (1 / e))[m]
     if q.get('drop'):   # 首の付け根は、横（肩）が高く、前（のど）が低い
         for p, v in zip(P, r): zc = (v[2] + v[3]) / 2; p[:, 1] += q['drop'][0] * (1 - ss((v[0] - r[0, 0]) / (q['drop'][1] - r[0, 0]))) * np.clip((zc - p[:, 2]) / max(zc - v[2], 1), 0, 1) ** 1.5
+    if q.get('hem_dip'):   # 上着のすそは、前と後ろの真ん中が低い弧
+        for p, v in zip(P, r): p[:, 1] += q['hem_dip'] * ss((v[0] - r[-1, 0] + 60) / 60) * (1 - np.clip(p[:, 0] / v[1], -1, 1) ** 2)
     P = [P[0] * [.2, 1, .2] + [0, -2, 0], P[0] * [.6, 1, .6] + [0, -1.5, 0]] + P; return G('torso', P).out()
 def band(q): th = TH(80); r = np.array(q['rows'], float); return G('waistband', [ring(*v, q['n'], th) for v in r]).out()
 def collar_traced(q):
@@ -64,9 +66,10 @@ def finger(name, p, r, sg, nu=14, nv=20):
     return G(name, np.array(P) * [sg, 1, 1], kind='finger', sg=sg, S=S, joints=p * [sg, 1, 1]).out()
 def shoe(q, sg):
     st = np.array(q['stations'], float); z = np.unique(np.r_[np.linspace(st[0, 0], st[-1, 0], 44), st[:, 0]]); hw, top = PchipInterpolator(st[:, 0], st[:, 1])(z), PchipInterpolator(st[:, 0], st[:, 2])(z); xc = np.interp(z, [st[0, 0], st[-1, 0]], q['turn'][::-1]); y0, y1 = q['sole']; A = 'welt' in q; wl, un = [(lambda z, v=v: np.interp(z, *np.array(v, float).T)) if A else (lambda z, y=y: 0 * z + y) for v, y in ((q.get('welt'), y0), (q.get('under'), y1))]; t = np.linspace(-1, 1, 25); a = np.sign(t) * (1 - (1 - np.abs(t)) ** 1.7); P = []
-    for v, h, o, c in zip(z, hw, top, xc): e = 2.5; b0 = float(wl(v)); y = b0 + 3 - (b0 + 3 - o) * (1 - np.abs(a) ** e) ** (1 / e); P.append(np.stack([c + h * a, y, np.full(25, v)], 1))
-    P = np.array(P) * [sg, 1, 1]; up = G('shoe', P, False, sg=sg); up.out(np.stack([np.repeat(sg * xc, 25), np.full(25 * len(z), y0 + 3.), up.V[:, 2]], 1))
-    ph = TH(64); zz, hh = (st[0, 0] + st[-1, 0]) / 2, (st[-1, 0] - st[0, 0]) / 2; Z = zz + (hh + 2.5) * np.cos(ph) * -1; W = np.interp(np.clip(Z, z[0], z[-1]), z, np.maximum(hw, 0)); W = np.maximum(W + 3.2, 0) * np.sign(np.sin(ph)); W = cv2.GaussianBlur(np.r_[W, W, W][None].astype('float32'), (0, 0), 1.2)[0][64:128]; X = np.interp(Z, z, xc) + W; a0, a1 = wl(Z), un(Z); R = [np.stack([np.interp(Z, z, xc) + W * k, y, zz + (Z - zz) * (1 - (1 - k) * (0 if A else .3))], 1) for y, k in ((a0 - 1, .86), (a0, 1.), ((a0 + a1) / 2, 1.01), (a1 - 1.5, 1.), (a1, .97), (a1, .5), (a1, .02))]; return [up, G('sole', np.array(R) * [sg, 1, 1], sg=sg).out(np.tile([0, (y0 + y1) / 2, 0], (64 * 7, 1)) + np.tile(np.stack([sg * np.interp(Z, z, xc), 0 * Z, Z * .9 + zz * .1], 1), (7, 1)))]
+    for v, h, o, c in zip(z, hw, top, xc): e = 2.5 + 2.5 * float(ss((v + 40) / 70)) * A; b0 = float(wl(v)); y = b0 + 3 - (b0 + 3 - o) * (1 - np.abs(a) ** e) ** (1 / e); P.append(np.stack([c + h * a, y, np.full(25, v)], 1))
+    if A: m = lambda p: np.array([p[:, 0].mean(), p[:, 1].max(), p[0, 2]]); P = [(P[0] - m(P[0])) * .04 + m(P[0]) - [0, 0, .8]] + P + [(P[-1] - m(P[-1])) * .04 + m(P[-1]) + [0, 0, .8]]   # つま先とかかとの端を閉じる
+    P = np.array(P) * [sg, 1, 1]; up = G('shoe', P, False, sg=sg); up.out(np.stack([np.repeat(sg * np.r_[[xc[0]] * A, xc, [xc[-1]] * A], 25), np.full(25 * len(P), y0 + 3.), up.V[:, 2]], 1))
+    ph = TH(64); zz, hh = (st[0, 0] + st[-1, 0]) / 2, (st[-1, 0] - st[0, 0]) / 2; Z = zz + (hh + 2.5) * np.cos(ph) * -1; W = np.interp(np.clip(Z, z[0], z[-1]), z, np.maximum(hw, 0)); W = np.maximum(W + 3.2, 0) * np.sign(np.sin(ph)); W = cv2.GaussianBlur(np.r_[W, W, W][None].astype('float32'), (0, 0), 1.2)[0][64:128]; X = np.interp(Z, z, xc) + W; a0, a1 = wl(Z), un(Z); R = [np.stack([np.interp(Z, z, xc) + W * k, y, zz + (Z - zz) * (1 - (1 - k) * (0 if A else .3))], 1) for y, k in ((a0 - 1, .86), (a0, 1.), ((a0 + a1) / 2, 1.01), (a1 - 1.5, 1.), (a1, .97), (a1, .5), (a1, 0. if A else .02))]; return [up, G('sole', np.array(R) * [sg, 1, 1], sg=sg).out(np.tile([0, (y0 + y1) / 2, 0], (64 * 7, 1)) + np.tile(np.stack([sg * np.interp(Z, z, xc), 0 * Z, Z * .9 + zz * .1], 1), (7, 1)))]
 def surf_front(g):   # 部品の前の面の z を (X, y) から引く
     from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
     n = normals(g); k = n[:, 2] < -.05; V = g.V[k]; a, b = LinearNDInterpolator(V[:, :2], V[:, 2]), NearestNDInterpolator(V[:, :2], V[:, 2])
@@ -151,9 +154,13 @@ def seam(q, x, y):
     A = np.array(q['armhole'], float); d = np.abs(x) - np.interp(y, A[:, 1], A[:, 0])
     if 'cap' not in q: return d
     t = y - q['cap'][0][0]; r = 5.; h = np.clip(.5 + .5 * (t - d) / r, 0, 1); return t * (1 - h) + d * h - r * h * (1 - h)
+def tilt(gs, q):
+    """そで口の切り口を、横から見て前が高く後ろが低くなるように傾ける。flat = 傾ける前の形（骨の重みはこちらで決める）"""
+    r = q['sleeve'][-2]; y1 = r[1]
+    for g in gs: g.flat = g.P.copy(); z = np.clip((g.P[..., 2] - r[2]) / r[4], -1.05, 1.05); g.P[..., 1] += q['cuff_tilt'] / 2 * z * (ss((g.P[..., 1] - y1 + 90) / 80) if g.kind == 'sleeve' else 1.)
 def limbs(q):
     o = []
     for sg in (1, -1):
-        o.append(leg(q['leg'], sg)); o.append(limb('sleeve', q['sleeve'], sg)); 'cap' in q and cap(o[-1], q['cap'], q['armhole']); 'shoulder_line' in q and trim(o[-1], q['shoulder_line'], fall=q.get('shoulder_fall', 5.)); c = np.array(q['cuff'], float); ax = c[3, :3] - c[0, :3]; o.append(limb('cuff', q['cuff'], sg, axis=ax, step=8)); f = np.array(q['forearm'], float); p = np.array([v for v in q['palm'] if v[1] > f[-1, 1] + 8], float); a = np.r_[f, p, p[-1:] * [1, 1, 1, .3, .6] + [0, 3, 0, 0, 0]]; L = np.linalg.norm(np.diff(a[:, :3], axis=0), axis=1).cumsum(); m = limb('forearm', a, sg, n=2.3, step=4.); m.fa = L[len(f) - 2] / L[-1]; o.append(m);   # ひじから指の付け根まで1本。手首に継ぎ目を作らない。fa = 手首の位置
+        o.append(leg(q['leg'], sg)); o.append(limb('sleeve', q['sleeve'], sg)); 'cap' in q and cap(o[-1], q['cap'], q['armhole']); 'shoulder_line' in q and trim(o[-1], q['shoulder_line'], fall=q.get('shoulder_fall', 5.)); c = np.array(q['cuff'], float); ax = c[3, :3] - c[0, :3]; o.append(limb('cuff', q['cuff'], sg, axis=ax, step=8)); q.get('cuff_tilt') and tilt(o[-2:], q); f = np.array(q['forearm'], float); p = np.array([v for v in q['palm'] if v[1] > f[-1, 1] + 8], float); a = np.r_[f, p, p[-1:] * [1, 1, 1, .3, .6] + [0, 3, 0, 0, 0]]; L = np.linalg.norm(np.diff(a[:, :3], axis=0), axis=1).cumsum(); m = limb('forearm', a, sg, n=2.3, step=4.); m.fa = L[len(f) - 2] / L[-1]; o.append(m);   # ひじから指の付け根まで1本。手首に継ぎ目を作らない。fa = 手首の位置
         o += [finger(k, p, r, sg) for k, (p, r) in q['fingers'].items()]; o.append(limb('ankle', q['ankle'], sg)); o += shoe(q['shoe'], sg)
     return o

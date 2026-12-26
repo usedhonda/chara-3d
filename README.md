@@ -54,7 +54,7 @@ The first build of a character usually does not look like the drawing. The skill
 ## Supported workflows
 
 - The front-facing texture uses the pixels from the selected illustration.
-- The standard full-body workflow supports the hair and clothes listed above, and there is a guide for a buttoned jacket. For other styles, a higher-capability model can extend the tools using [the extension guide](help/extend.md). You can build the head independently of the outfit.
+- The standard full-body workflow supports the hair and clothes listed above, and there are guides for a buttoned jacket and for [short hair with visible ears](character/04c-short-hair.md). For other styles, a higher-capability model can extend the tools using [the extension guide](help/extend.md). You can build the head independently of the outfit.
 - Fighting motions cover one character. [The fighting guide](motions/fighting.md) explains how to stage a two-character fight.
 - The skill is intended for illustrated characters. Photographic portraits and standalone 3D backgrounds are outside its scope.
 
@@ -72,6 +72,7 @@ As of December 2026, two characters, one in an apron and one in a buttoned jacke
 
 - The apron character still fails the automatic outline check on the shoes and the upper chest.
 - The way turntable angles are read was corrected last. The angles were checked on both full-body videos, but the bodies have not been rebuilt with them yet.
+- Short hair with visible ears is new. It has been tried on two characters. A fresh Sonnet worker traced all four ears from the guide without a correction, but the look of the finished heads has not been approved yet.
 - The `getup` fighting move fails its check.
 
 ## License

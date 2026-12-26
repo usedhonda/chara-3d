@@ -32,7 +32,7 @@ class W:
         from rig import FN
         sd = SD[g.sg]; t = np.repeat(g.S, g.P.shape[1]); h = .2; a = ss((t + .12) / .42); b1, b2 = ss((t - 1 + h) / (2 * h)), ss((t - 2 + h) / (2 * h)); return s.dense([sd + 'Hand'] + [sd + x for x in FN[g.name]], np.stack([1 - a, a * (1 - b1), a * b1 * (1 - b2), a * b1 * b2], 1))
     def of(s, g, all_):
-        k = g.kind; V = g.V
+        k = g.kind; V = g.flat.reshape(-1, 3) if hasattr(g, 'flat') else g.V
         if k == 'torso' and s.q.get('outfit') == 'jacket': return s.hem(V)
         if k == 'torso': return s.body(V)
         if k in ('collar', 'jcollar'): return s.body(np.c_[V[:, 0] * .5, np.maximum(V[:, 1], s.J['neck'][1] - 14), V[:, 2]])

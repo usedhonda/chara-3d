@@ -15,4 +15,6 @@ Causes observed in real builds.
 | The character ignores the lighting of the app, or washes out when it reacts to it | The material is fully unlit, or fully lit. | Mix both. Divide the lit share by the normal light color of the app so that normal light shows the drawing's colors. Compare a sequence with changing light, not one picture. |
 | Hands cannot reach the controls | The body is smaller than the app assumes. | Scale the whole body evenly, with bones, shapes, and colliders. Do not lengthen the arms. Show several sizes in the app's camera and let the user choose. |
 | The test passed but the app shows a defect | The test used another role, position, size, or a stand-in character. | Test in a copy of the current app, in the same role, place, and screen size. |
+| Shoulders or wrists look pinched, only in the app | The app never updates the helper bones. | Call `nodeConstraintManager.update()` every frame; see "Your own render loop" in [Viewer and app](../goals/viewer.md). |
+| The character floats or sinks only while lying or upside down | The hip offset between two bodies was corrected without turning it. | Same guide, "Replacing a character in a running app". |
 | The app still shows the old character | The model is cached. | Reload every page that shows it, then look at the screen. |

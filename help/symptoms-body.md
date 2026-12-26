@@ -11,6 +11,8 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | A one-sided accessory appears on both sides | The turntable prompt did not specify when it should be visible. | See stage 2 on asymmetric clothing. |
 | A skin-colored spot appears in the cuff with a deeply bent elbow | The arm emerges through the sleeve. | Reduce the elbow bend. |
 | The wrist or cuff splits when the arm bends | `cuff` or `wrist` was misread. | Reread both landmarks. |
+| The wrist gets thin like a wrung cloth while the character walks or turns the palm | Half of the twist of the hand arrives at the wrist at once. | Add `"fore_twist": 0.82` to the landmarks. The forearm then takes most of the twist. The default is 0.5. Enlarge both wrists in a walk and with the palm turned up |
+| The hand looks broad and the thumb base sticks out when the back of the hand faces forward | The hand is a fixed shape made for a side-on palm. | Set `hand_slim` to 1 in the landmarks ([Jacket](../character/05b-jacket.md)). Do not move the finger joints: every grip would have to be made again. |
 | The collar has a double outline | `collar_tip` is off the tip in the illustration. | Place the landmark directly on the tip. |
 | The bib corner has a white notch or green bleed | `bib_corner` or `side` is offset. | Read directly on the bib outline. |
 | The leg pokes through the apron when raised | The knee height or hem height was misread. | Reread `knee_y` and `apron_hem_y`. |
@@ -23,6 +25,7 @@ Causes observed in real builds. If the whole character looks wrong, start with [
 | The collar or the shirt around a ribbon is stained with the ribbon color | The ribbon was painted onto the cloth behind it. | Trace `ribbon` in `marks.json`. It becomes a separate part. |
 | Under the arms and on the sides the cloth is one flat color | No drawing shows it, and the full-body turntable was not found. | Check that `in/body.mp4` and `body-turn/angles.npz` exist and rebuild. The tool takes these areas from the three-quarter frames. |
 | The arm is too thick or too thin from the side | Its depth was guessed. | Add `arm_side` to `marks.json`. |
+| From the side the whole arm hangs in front of or behind its place in the drawing, although the front view is right | The upper arm of the standing pose points slightly forward or back. | Change the y value of both `UpperArm` entries of `stand` in `config.json` ([Body](../character/05-body.md), section C). The x value only twists the arm. |
 | The apron and the trousers melt into each other at the back | Both have nearly the same color. | Add `apron_open` and `apron_hem_mid_y`. |
 | The collar reads as a round neck | Its upper edge has the same height all around. | Compare the front opening with the drawing. For a jacket, trace `bust_collar`. For a shirt under an apron, report it; the opening is a fixed shape. |
 | The waist and the tie look like one straight box | The cloth has no bulge above the tie and does not narrow inside it. | Report it to the coordinator. No landmark controls it yet. |

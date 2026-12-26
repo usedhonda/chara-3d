@@ -53,6 +53,9 @@ Magnify with `$PY -I $S/tools/face/zoom.py IMAGE LEFT TOP WIDTH HEIGHT output.pn
 | `shoe_top` | In **`side.png`**, on the **near shoe** (the lower one, if two are visible): 7–9 points along its upper outline, from the toe to the trouser hem. |
 | `shoe_welt` | In `side.png`: 7–9 points along the line between the shoe and its sole, from toe to heel. |
 | `shoe_under` | In `side.png`: 9–12 points along the bottom of the sole, from toe to heel. Include the arch and the front edge of the heel block. |
+| `jacket_hem_dip` (optional) | How many pixels lower the hem is at the center front and back than at the sides. Read it in `front.png`. Without it the hem is a straight ring. |
+| `stand_hand` (optional) | Turns the hands of the standing pose. The model stands with the thumbs forward. If the drawing shows the backs of the hands, start with `[36, 22, -11, 0.6]`: twist of the forearm, twist of the hand, sideways bend of the wrist, and a factor for the finger bend. Only the pose in `config.json` changes, not the model. |
+| `hand_slim` (optional; start at 1) | Thins the base of the thumb and the palm. Use it after `stand_hand` if the hand looks wider than the drawing from the front (compare with `close.py … front:x0,y0,x1,y1`). No bone moves, so finished grips and motions stay valid. Turning the thumb does not help: the width comes from the flesh, not from the angle. |
 
 ### `bust_collar`: trace both collars
 
@@ -107,10 +110,20 @@ Use section D of `character/05-body.md`, replacing two of its questions:
 
 Also capture `neck` and `hand`, and check that the throat is skin-colored, the shirt cuff is a clean white band, and the trousers have no pale streaks at the hip.
 
+**Required: enlarge the small parts next to the drawings.** Wrists, cuffs, hems, and shoes looked fine at full-body size on our character and were wrong when enlarged: a lump at the wrist, a cuff cut square, a toe cap with trouser color on it.
+
+```sh
+$PY $S/tools/view/close.py $W $W/body/chara.vrm $W/body/config.json $W/body/close-body.jpg body
+```
+
+The drawing is on top, the model below. Does the wrist leave the cuff in one smooth line? Does the sleeve end slope like the drawn one, lower at the back? Is the band of shirt equally wide? Is the sole one even strip, without trouser color on the shoe? `draft.py` reads the slope of the sleeve end from the front and rear drawings and prints it; `The sleeve is cut square` means it could not, so check `cuff` and `wrist`.
+
 Stop for these: holes or tears, the trousers in front of the jacket, a wrong color patch larger than a jacket button, or a part missing from any view. Report these without stopping, because they are known limits: a slight bulge at the armpit with the arms raised, a rounded wrist below the cuff, a faint seam on the trousers behind the hand, and small upward gaze movement.
 
 | Symptom | Cause | Action |
 |---|---|---|
+| A lump sits on the wrist just below the cuff | The width there was read on the shirt cuff, not on the wrist. | The tool now takes the width from the hand. If a lump remains, move `wrist` down until it lies on bare skin. |
+| The palm looks like the back of the hand | Both had the same color. | The tool shades the palm with `colors.palm` in `body.json` (default [.875, .875, .955], a factor for blue, green, red). |
 | The sleeve end or shirt cuff looks torn, or a cuff row fails | The cuff landmarks are off the center of the arm. | Reread `cuff` and `wrist`. The points must lie on the arm's center line, not on its outer edge. |
 | The jacket has brown stains, pale streaks, or a color seam between front and side | The front drawing has warm backlight that the side drawing lacks. | The tool matches the front and back cloth to `side.png`, so read `jacket` in `colors` on plain cloth and make sure the side drawing has no colored light. |
 | The shoulders slope or look narrower than in the drawing | The shoulder landmarks sit too low or too far in. | The first `side` point must sit at the top of the shoulder seam and `jacket_collar_side` on the outer edge of the collar. |

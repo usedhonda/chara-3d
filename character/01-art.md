@@ -6,7 +6,7 @@ Choose one front-facing illustration as the source for the 3D character. Preserv
 
 ## Supported designs
 
-The standard workflow supports loose, chin- to shoulder-length hair with one of two outfits: a collared shirt with a bib apron, trousers, and flat shoes, or a buttoned jacket over a collared shirt with long trousers and flat leather shoes. Glasses, hats, long tied-up hair, animal ears, skirts without trousers, tails, and other outfits require additional tooling. Tell the user before starting. If they want to extend the workflow, see `help/extend.md`; assign that work to the lead model.
+The standard workflow supports loose, chin- to shoulder-length hair with one of two outfits: a collared shirt with a bib apron, trousers, and flat shoes, or a buttoned jacket over a collared shirt with long trousers and flat leather shoes. Short hair with both ears visible has a separate, newer path ([Short hair and visible ears](04c-short-hair.md)). Glasses, hats, long tied-up hair, animal ears, skirts without trousers, tails, and other outfits require additional tooling. Tell the user before starting. If they want to extend the workflow, see `help/extend.md`; assign that work to the lead model.
 
 For a head-only result, run stages 2–4. Any outfit works if the hairstyle is supported.
 

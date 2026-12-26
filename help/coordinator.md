@@ -55,6 +55,7 @@ The builder's opinion that a result looks good is not evidence. Every automated 
 ## Work with the user
 
 - **Show something early.** As soon as a rough full character exists, send the viewer page and continue without waiting. This also tests that the file reaches the user's machine.
+- **Keep four decisions separate.** In the existing stage notes in `$W/state.md`, record what improved, which agreed conditions passed or remain unmet, which version the user chose, and which version is actually in use. Keep the agreed criteria and reference until the user changes them. A version that falls short stays a candidate, even if it looks better or is already live. For example, if a wink leaves the other eye open but misses the chosen expression, record that the movement works and the expression still needs work.
 - **Decide what you can.** Once the goal and the reference are fixed, judge intermediate versions yourself. Ask only about taste, adoption, cost, or publishing, and put the questions together. Do not stop with a status report while the requested fix is unfinished.
 - Show pictures, not descriptions. Offer two or three options at the same scale with the difference in one line. Use the user's language for every question, option, and caption.
 - **What clearly loses to the reference is the next task**, not an item on a list of leftovers. What you can only find by enlarging may go on the list.
@@ -70,6 +71,17 @@ The builder's opinion that a result looks good is not evidence. Every automated 
 - A copied work folder can contain links to the original. Run `ls -la` first, and copy with `cp -RL` so that you get real files. We rebuilt inside a copy whose `head` was a link and overwrote the older build.
 - One writer per file. If two conversations share a folder, agree on who owns which file, and look at the list of changed files before saving a version.
 - After changing a tool, build one character from an empty folder with the standard script and the exact files you hand over, then build a second character. A fix that passes on one face can break another.
+- **Watch the size of trial builds.** In one watercolor build, `head.pkl` took about 200 MB and `chara.pkl` about 280 MB, so each trial added about half a gigabyte, and the disk once fell to 0.7 GB. Check the free space (`df -h "$W"`) before a series of builds. After you reject a trial, keep its settings, one comparison picture, and one line in `$W/state.md` on why it failed; its `.pkl` files can go.
+- **Before you clean up, follow every link one step at a time.** Links can chain: comparison → trial A → trial B. Keep the link itself, every stop in between, and the last file. `realpath` shows only the last one. This prints each step, and reads a relative target from the folder that holds the link:
+
+  ```sh
+  links() { find "$1/" -type l -exec sh -c 'for p; do n=0; while [ -L "$p" ] && [ $n -lt 20 ]; do t=$(readlink "$p"); case "$t" in /*) ;; *) t="$(dirname "$p")/$t";; esac; echo "$p -> $t"; p="$t"; n=$((n+1)); done; done' _ {} +; }
+  links "FOLDER"
+  ```
+
+  1. Run it on the chosen build and on its comparison folder. If a target is a folder, run it on that folder too.
+  2. Run it on the parent folder of all your projects and search the output for each name you want to remove. Another project may link to it: one of our old versions was still in use by a different character.
+  3. Move the old files aside, then rebuild the chosen version and make a comparison sheet. Delete nothing until both work.
 - Before deleting build folders, copy the chosen version, the baseline, and the sources aside and check the copies. Reject the whole list if any entry is empty, is `.`, contains a path separator, or lacks the expected prefix. Move first, confirm that the build still runs, then delete. An empty line in such a list once erased a whole work folder.
 
 Deliver once serious defects such as holes, a flat face, doubled outlines, intersections, or sliding feet are gone and no rung of the ladder fails at normal size. List the remaining minor issues for the user.

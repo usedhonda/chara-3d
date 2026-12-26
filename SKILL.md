@@ -40,8 +40,8 @@ The user supplies a **front-facing illustration with a usable head close-up and 
 | Wrinkles, bags under the eyes, an older face | Set `"paint": {"face_lines": true}`, or the tools erase these lines as hair shadows. Tested on lines added to one of our own drawings; not yet on a finished older character. [Head](character/04-head.md), "Older, broader, or short-haired characters" |
 | A broad face or a broad nose | Broad face: give the edge by hand (`face_line`). Broad nose: `nose_width` with `tip_views` ([Face](character/03-face.md), step 4). The nose passed the face checks in one trial. |
 | A beard | Started. One bearded face passed the face checks with `bg_edge`; the chin line needs `beard`. The finished head has not been approved yet. |
-| Short hair | Started. The head builds to the end once `hull.tip` is set, and the outline came within about 6 px in one trial. The look has not been approved yet. Same section of the head guide. |
-| Ears fully visible on both sides; upswept or tied hair | The tool finds an ear only where hair surrounds it. Free ears must be added: [Extend](help/extend.md) |
+| Short hair with both ears visible | Hair, both ears, and neck are built from the turntable after a worker traces the ears: [Short hair and visible ears](character/04c-short-hair.md). Tried on two characters; the look of the finished heads has not been approved yet. |
+| Upswept or tied hair | No standard tool. The ears can be built as above; the hair needs a new part. One loose bob with two small knots and headphones was built with hand-made parts: [Extend](help/extend.md) |
 | A long open coat, scarf, necklaces, wide sleeves, skirt | Turntables work. Stage 5 needs new parts, one at a time: [Extend](help/extend.md) |
 | Seated or in another fixed pose | Turntables work. Stage 5 builds a standing body only, and bending the finished legs into a cross-legged seat tore the hips and twisted the shoes. Ask for a standing drawing, or build the head alone. |
 
@@ -52,6 +52,7 @@ The user supplies a **front-facing illustration with a usable head close-up and 
 | 2. Turntables | [Turntables](character/02-turntable.md) | Video service | `turn.mp4`, `body.mp4`, side and rear views | Both videos pass `turn.py`, the subject never blinks, and `prep.py` passes | — |
 | 3. Face geometry | [Face](character/03-face.md) | Worker | `out/` or `out2/` | Validation passes | 3–10 min |
 | 4. Head | [Head](character/04-head.md) | Worker | `head.pkl` | The outline gate passes in all 36 directions, from above, and from below | 5–10 min |
+| 4a. Short hair and ears (only if both ears are visible; between steps 5 and 6 of stage 4) | [Short hair and visible ears](character/04c-short-hair.md) | Worker | `head.pkl`, `shell.jpg` | Both ear traces lie on the drawn outline, and every question in the guide is a yes | 10 min |
 | 4b. Likeness, head | [Make it look like the character](help/likeness.md), rungs 0–6 | Coordinator | `outline.jpg`, `eyes.jpg`, `nose.jpg` | No rung fails | Until it passes; three attempts per defect |
 | 5. Body and assembly | [Body](character/05-body.md); for a suit jacket, also [Jacket](character/05b-jacket.md) | Worker | `chara.vrm` | Head and full-body overlays pass first, then the silhouette, front view, and all ten visual checks | 15–30 min |
 | 5b. Likeness, whole body | The same guide, all rungs | Coordinator, then a separate reviewer | `overlay.jpg`, `bodyturn.jpg` | No rung fails, and the blind ranking passes | Same |
